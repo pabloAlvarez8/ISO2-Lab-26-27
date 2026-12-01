@@ -6,6 +6,7 @@ import es.uclm.rental_platform.persistence.User;
 import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.service.PropertyService;
 import es.uclm.rental_platform.service.ReviewService;
+import es.uclm.rental_platform.service.WishlistService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -24,13 +25,16 @@ public class PropertyController {
     private final PropertyService propertyService;
     private final PropertyRepository propertyRepository;
     private final ReviewService reviewService;
+    private final WishlistService wishlistService;
 
     public PropertyController(PropertyService propertyService,
                               PropertyRepository propertyRepository,
-                              ReviewService reviewService) {
+                              ReviewService reviewService,
+                              WishlistService wishlistService) {
         this.propertyService = propertyService;
         this.propertyRepository = propertyRepository;
         this.reviewService = reviewService;
+        this.wishlistService = wishlistService;
     }
 
     @GetMapping("/inmuebles/alta")
@@ -77,10 +81,13 @@ public class PropertyController {
 
         List<Review> reviews = reviewService.getReviewsByProperty(propertyId);
         long reviewCount = reviewService.countReviewsByProperty(propertyId);
+        User loggedUser = (User) session.getAttribute("loggedUser");
+        boolean inWishlist = loggedUser != null && wishlistService.isInWishlist(loggedUser.getId(), propertyId);
 
         model.addAttribute("property", property);
         model.addAttribute("reviews", reviews);
         model.addAttribute("reviewCount", reviewCount);
+        model.addAttribute("inWishlist", inWishlist);
         model.addAttribute("defaultCheckIn", LocalDate.now().plusDays(1));
         model.addAttribute("defaultCheckOut", LocalDate.now().plusDays(4));
         model.addAttribute("defaultGuests", 2);
