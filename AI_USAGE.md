@@ -136,3 +136,14 @@ For each relevant AI-assisted task, record:
 - **AI Proposal Summary:** Proposed switching `Booking.property` and `Booking.tenant` to `FetchType.LAZY`, adding `@EntityGraph(attributePaths = {"property", "tenant"})` to `BookingRepository` queries to prevent `LazyInitializationException`, and extracting a private `findBookingOrThrow` helper in `BookingService` to eliminate internal `@Transactional` self-invocation.
 - **Human Review & Adjustments:** Scope and lazy-loading risk mitigation (`@EntityGraph`) reviewed and approved before applying changes.
 - **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (67/67 tests, `BUILD SUCCESS`).
+
+---
+
+## Milestone 2 - Testing & Verification (Hito 2 - Pruebas y verificación)
+
+### Entry 2.1 — JaCoCo Setup, Property/Review/Search Test Suites & TEST_PLAN (test/property-review-jacoco)
+- **Date:** 2026-12-01
+- **Branch / Task:** `test/property-review-jacoco` — Configure JaCoCo (`0.8.14`), implement unit/slice tests for Property, Review, and Search (`PropertyRepositoryTest`, `ReviewRepositoryTest`, `PropertyServiceTest`, `ReviewServiceTest`, `PropertyControllerTest`, and `HomeControllerTest` search cases), document `docs/testing/TEST_PLAN.md`, and add S7 verification skill to `AGENTS.md`.
+- **AI Proposal Summary:** Proposed incremental 5-step plan adding `jacoco-maven-plugin`, 48 new JUnit 5/Mockito/MockMvc/DataJpaTest tests across repository/service/web layers, `TEST_PLAN.md` with measured coverage, and the S7 verification skill in `AGENTS.md`.
+- **Human Review & Adjustments:** Team approved the incremental plan and structured the work across 5 separated commits; added `mock-maker-subclass` in `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` to resolve ByteBuddy self-attach failure on JDK 25 with accented Windows user path, and updated JaCoCo from `0.8.12` to `0.8.14` for JDK 25 classfile compatibility.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (115/115 tests, `BUILD SUCCESS`, 83.3% instruction coverage and 64.1% branch coverage in JaCoCo).
