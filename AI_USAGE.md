@@ -136,3 +136,10 @@ For each relevant AI-assisted task, record:
 - **AI Proposal Summary:** Proposed switching `Booking.property` and `Booking.tenant` to `FetchType.LAZY`, adding `@EntityGraph(attributePaths = {"property", "tenant"})` to `BookingRepository` queries to prevent `LazyInitializationException`, and extracting a private `findBookingOrThrow` helper in `BookingService` to eliminate internal `@Transactional` self-invocation.
 - **Human Review & Adjustments:** Scope and lazy-loading risk mitigation (`@EntityGraph`) reviewed and approved before applying changes.
 - **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (67/67 tests, `BUILD SUCCESS`).
+
+### Entry 1.17 — Wishlist / Favorites Vertical Slice (feat/wishlist-favorites)
+- **Date:** 2026-12-01
+- **Branch / Task:** `feat/wishlist-favorites` — Implement user wishlist/favorites vertical slice across domain, repository, service, web controller, Thymeleaf views, and tests.
+- **AI Proposal Summary:** Proposed and implemented `WishlistItem` entity (`wishlist_items` table with unique constraint `(user_id, property_id)` and `FetchType.LAZY` associations), `WishlistRepository` (`@EntityGraph`), `WishlistService` (add, remove, toggle, query, count), `WishlistController` (`/favoritos`, `/favoritos/{propertyId}/toggle`, `/favoritos/{propertyId}/eliminar`), `PropertyController` `inWishlist` attribute, Thymeleaf views (`wishlist/my-wishlist.html`, `property-detail.html`, `header.html`), and 23 new unit/slice tests (`WishlistRepositoryTest`, `WishlistServiceTest`, `WishlistControllerTest`).
+- **Human Review & Adjustments:** Team approved the 4-commit incremental delivery plan on an independent branch from `main`, kept CSRF protection and safe internal redirect validation in `WishlistController`, and added `mock-maker-subclass` in `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` for JDK 25 compatibility.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (90/90 tests, `BUILD SUCCESS`).
