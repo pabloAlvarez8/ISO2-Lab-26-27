@@ -7,6 +7,7 @@ import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.security.SecurityConfig;
 import es.uclm.rental_platform.service.PropertyService;
 import es.uclm.rental_platform.service.ReviewService;
+import es.uclm.rental_platform.service.WishlistService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -41,6 +42,9 @@ class PropertyControllerTest {
 
     @MockBean
     private ReviewService reviewService;
+
+    @MockBean
+    private WishlistService wishlistService;
 
     @Test
     void showRegistrationForm_WhenAnonymous_RedirectsToLogin() throws Exception {
