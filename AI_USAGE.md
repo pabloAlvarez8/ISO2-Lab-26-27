@@ -143,3 +143,14 @@ For each relevant AI-assisted task, record:
 - **AI Proposal Summary:** Proposed and implemented `WishlistItem` entity (`wishlist_items` table with unique constraint `(user_id, property_id)` and `FetchType.LAZY` associations), `WishlistRepository` (`@EntityGraph`), `WishlistService` (add, remove, toggle, query, count), `WishlistController` (`/favoritos`, `/favoritos/{propertyId}/toggle`, `/favoritos/{propertyId}/eliminar`), `PropertyController` `inWishlist` attribute, Thymeleaf views (`wishlist/my-wishlist.html`, `property-detail.html`, `header.html`), and 23 new unit/slice tests (`WishlistRepositoryTest`, `WishlistServiceTest`, `WishlistControllerTest`).
 - **Human Review & Adjustments:** Team approved the 4-commit incremental delivery plan on an independent branch from `main`, kept CSRF protection and safe internal redirect validation in `WishlistController`, and added `mock-maker-subclass` in `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` for JDK 25 compatibility.
 - **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (90/90 tests, `BUILD SUCCESS`).
+
+---
+
+## Milestone 2 - Testing & Verification (Hito 2 - Pruebas y verificación)
+
+### Entry 2.1 — JaCoCo Setup, Property/Review/Search Test Suites & TEST_PLAN (test/property-review-jacoco)
+- **Date:** 2026-12-01
+- **Branch / Task:** `test/property-review-jacoco` — Configure JaCoCo (`0.8.14`), implement unit/slice tests for Property, Review, and Search (`PropertyRepositoryTest`, `ReviewRepositoryTest`, `PropertyServiceTest`, `ReviewServiceTest`, `PropertyControllerTest`, and `HomeControllerTest` search cases), document `docs/testing/TEST_PLAN.md`, and add S7 verification skill to `AGENTS.md`.
+- **AI Proposal Summary:** Proposed incremental 5-step plan adding `jacoco-maven-plugin`, 48 new JUnit 5/Mockito/MockMvc/DataJpaTest tests across repository/service/web layers, `TEST_PLAN.md` with measured coverage, and the S7 verification skill in `AGENTS.md`.
+- **Human Review & Adjustments:** Team approved the incremental plan and structured the work across 5 separated commits; added `mock-maker-subclass` in `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` to resolve ByteBuddy self-attach failure on JDK 25 with accented Windows user path, and updated JaCoCo from `0.8.12` to `0.8.14` for JDK 25 classfile compatibility.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (115/115 tests, `BUILD SUCCESS`, 83.3% instruction coverage and 64.1% branch coverage in JaCoCo).
