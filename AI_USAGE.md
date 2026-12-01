@@ -122,3 +122,17 @@ For each relevant AI-assisted task, record:
 - **AI Proposal Summary:** Updated `home.html` to include a header image container (`relative h-48 overflow-hidden bg-slate-100`) for each property card, evaluating `prop.imageUrl` with a high-resolution Unsplash fallback, repositioning the accommodation type badge over the image, and wrapping the image in an anchor linking to `/properties/{id}`; documented risk R-10 in `docs/risks/README.md`.
 - **Human Review & Adjustments:** Human developer reviewed and approved the implementation plan prior to modification.
 - **Verification Executed:** Executed `.\mvnw.cmd test` (67/67 tests passing) and `.\mvnw.cmd verify` (DoD required) with `BUILD SUCCESS`.
+
+### Entry 1.15 — Search Date Overlap Filtering (fix/44-search-booking-overlap)
+- **Date:** 2026-11-30
+- **Branch / Task:** `fix/44-search-booking-overlap` — Issue #44: Exclude properties with overlapping `CONFIRMED` bookings during date-range search.
+- **AI Proposal Summary:** Proposed and implemented a JPQL `NOT EXISTS` subquery in `PropertyRepository.searchProperties` checking `Booking` intervals (`checkIn < :checkout AND checkOut > :checkin`) when both dates are provided, and updated `PropertyService.search` to pass `checkin`, `checkout`, and `BookingStatus.CONFIRMED`.
+- **Human Review & Adjustments:** Implementation plan and affected layers reviewed and approved before modifying files; verified that searches without a full date range preserve existing behavior.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (67/67 tests, `BUILD SUCCESS`).
+
+### Entry 1.16 — BookingService Transactional Self-Invocation & Booking Lazy Fetch (refactor/45-booking-transactional-lazy)
+- **Date:** 2026-11-30
+- **Branch / Task:** `refactor/45-booking-transactional-lazy` — Issue #45: Resolve Sonar `java:S6809` in `BookingService` and enforce `FetchType.LAZY` on `Booking` associations.
+- **AI Proposal Summary:** Proposed switching `Booking.property` and `Booking.tenant` to `FetchType.LAZY`, adding `@EntityGraph(attributePaths = {"property", "tenant"})` to `BookingRepository` queries to prevent `LazyInitializationException`, and extracting a private `findBookingOrThrow` helper in `BookingService` to eliminate internal `@Transactional` self-invocation.
+- **Human Review & Adjustments:** Scope and lazy-loading risk mitigation (`@EntityGraph`) reviewed and approved before applying changes.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (67/67 tests, `BUILD SUCCESS`).
