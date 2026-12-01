@@ -1,5 +1,6 @@
 package es.uclm.rental_platform.service;
 
+import es.uclm.rental_platform.domain.BookingStatus;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.repository.PropertyRepository;
 import org.springframework.stereotype.Service;
@@ -145,7 +146,10 @@ public class PropertyService {
                 maxPrice,
                 normalizedMinRating,
                 normalizedMinReviews,
-                normalizedQ
+                normalizedQ,
+                checkin,
+                checkout,
+                BookingStatus.CONFIRMED
         );
 
         return PropertySearchResult.success(results);
