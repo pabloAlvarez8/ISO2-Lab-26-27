@@ -79,4 +79,11 @@ public class UserService {
         }
         throw new InvalidCredentialsException("Correo o contraseña incorrectos.");
     }
+
+    public Optional<User> findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return userRepository.findByEmail(email.trim().toLowerCase());
+    }
 }

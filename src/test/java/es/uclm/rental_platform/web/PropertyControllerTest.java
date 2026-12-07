@@ -3,7 +3,6 @@ package es.uclm.rental_platform.web;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.domain.Review;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.security.SecurityConfig;
 import es.uclm.rental_platform.service.PropertyService;
 import es.uclm.rental_platform.service.ReviewService;
@@ -36,9 +35,6 @@ class PropertyControllerTest {
 
     @MockBean
     private PropertyService propertyService;
-
-    @MockBean
-    private PropertyRepository propertyRepository;
 
     @MockBean
     private ReviewService reviewService;
@@ -120,7 +116,7 @@ class PropertyControllerTest {
         property.setId(1L);
         Review review = new Review(property, null, "Lucía", 4.5, "Muy acogedor");
 
-        when(propertyRepository.findById(1L)).thenReturn(Optional.of(property));
+        when(propertyService.findById(1L)).thenReturn(Optional.of(property));
         when(reviewService.getReviewsByProperty(1L)).thenReturn(List.of(review));
         when(reviewService.countReviewsByProperty(1L)).thenReturn(1L);
 
@@ -134,7 +130,7 @@ class PropertyControllerTest {
 
     @Test
     void showPropertyDetail_WhenPropertyNotFound_RedirectsHomeWithError() throws Exception {
-        when(propertyRepository.findById(99L)).thenReturn(Optional.empty());
+        when(propertyService.findById(99L)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/properties/99"))
                 .andExpect(status().is3xxRedirection())
