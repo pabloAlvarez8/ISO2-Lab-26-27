@@ -3,9 +3,9 @@ package es.uclm.rental_platform.web;
 import es.uclm.rental_platform.domain.Booking;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.persistence.UserRepository;
-import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.service.BookingService;
+import es.uclm.rental_platform.service.PropertyService;
+import es.uclm.rental_platform.service.UserService;
 import es.uclm.rental_platform.service.exception.BookingOverlapException;
 import es.uclm.rental_platform.service.exception.ExceededCapacityException;
 import es.uclm.rental_platform.service.exception.InvalidBookingDatesException;
@@ -25,17 +25,17 @@ import java.util.List;
 public class BookingController {
 
     private final BookingService bookingService;
-    private final PropertyRepository propertyRepository;
-    private final UserRepository userRepository;
+    private final PropertyService propertyService;
+    private final UserService userService;
     private final es.uclm.rental_platform.service.ReviewService reviewService;
 
     public BookingController(BookingService bookingService,
-                             PropertyRepository propertyRepository,
-                             UserRepository userRepository,
+                             PropertyService propertyService,
+                             UserService userService,
                              es.uclm.rental_platform.service.ReviewService reviewService) {
         this.bookingService = bookingService;
-        this.propertyRepository = propertyRepository;
-        this.userRepository = userRepository;
+        this.propertyService = propertyService;
+        this.userService = userService;
         this.reviewService = reviewService;
     }
 
@@ -47,7 +47,7 @@ public class BookingController {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())) {
-            return userRepository.findByEmail(auth.getName()).orElse(null);
+            return userService.findByEmail(auth.getName()).orElse(null);
         }
         return null;
     }
@@ -62,7 +62,7 @@ public class BookingController {
             return "redirect:/login";
         }
 
-        Property property = propertyRepository.findById(propertyId).orElse(null);
+        Property property = propertyService.findById(propertyId).orElse(null);
         if (property == null) {
             redirectAttributes.addFlashAttribute("error", "El alojamiento seleccionado no existe.");
             return "redirect:/";
