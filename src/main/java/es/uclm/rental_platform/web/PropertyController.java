@@ -54,7 +54,13 @@ public class PropertyController {
             String destination, 
             int capacity, 
             @RequestParam(required = false, defaultValue = "false") boolean directBooking,
+            HttpSession session,
             RedirectAttributes redirectAttributes) {
+
+        User loggedUser = (User) session.getAttribute("loggedUser");
+        if (loggedUser == null || !"LANDLORD".equals(loggedUser.getRole())) {
+            return "redirect:/login";
+        }
         
         try {
             Property newProperty = new Property(address, pricePerNight, type, destination, capacity, directBooking);
