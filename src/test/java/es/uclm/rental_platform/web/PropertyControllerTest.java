@@ -80,10 +80,15 @@ class PropertyControllerTest {
     @Test
     @WithMockUser
     void registerProperty_WhenValidWithCsrf_RedirectsWithSuccessFlash() throws Exception {
+        User landlord = new User("Carlos", "carlos@example.com", "hash", "LANDLORD");
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("loggedUser", landlord);
+
         Property saved = new Property("Calle Sol 10", 95.0, "Apartamento", "Madrid", 4, true);
         when(propertyService.registerProperty(any(Property.class))).thenReturn(saved);
 
         mockMvc.perform(post("/inmuebles/alta")
+                        .session(session)
                         .with(csrf())
                         .param("address", "Calle Sol 10")
                         .param("pricePerNight", "95.0")
@@ -99,10 +104,15 @@ class PropertyControllerTest {
     @Test
     @WithMockUser
     void registerProperty_WhenServiceThrows_RedirectsWithErrorFlash() throws Exception {
+        User landlord = new User("Carlos", "carlos@example.com", "hash", "LANDLORD");
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("loggedUser", landlord);
+
         when(propertyService.registerProperty(any(Property.class)))
                 .thenThrow(new IllegalStateException("Ya existe un inmueble registrado con esa misma dirección."));
 
         mockMvc.perform(post("/inmuebles/alta")
+                        .session(session)
                         .with(csrf())
                         .param("address", "Calle Sol 10")
                         .param("pricePerNight", "95.0")
