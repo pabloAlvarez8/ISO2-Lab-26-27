@@ -9,10 +9,10 @@
 
 - **Equipo / empresa:** AlohaRent
 - **Repositorio:** `pabloAlvarez8/ISO2-Lab-26-27`
-- **Versión del documento:** 0.2
+- **Versión del documento:** 0.3
 - **Responsable de mantener el plan:** Adrián Rafael de la Cruz de la Rosa (y equipo AlohaRent)
-- **Sprint / iteración actual:** Bloque 2 — Pruebas y verificación automatizada (S6–S7)
-- **Última actualización:** 2026-12-01
+- **Sprint / iteración actual:** Bloque 2 — Pruebas y verificación automatizada (S6–S7 · Hito 2 cerrado)
+- **Última actualización:** 2026-12-15
 
 ---
 
@@ -49,6 +49,7 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 | FP-04 | Creación y cancelación de reservas sin solapamiento | `#31`, `#45` | Protege integridad de fechas, capacidad y permisos de inquilino | Cubierto |
 | FP-05 | Publicación de reseñas y recálculo de media en `Property` | `#22` | Garantiza intervalos válidos (`0.5`–`5.0`) y coherencia en filtros por puntuación | Cubierto |
 | FP-06 | Pasarela de pagos e historial de transacciones | `#20` (en `develop`) | Pendiente de integración desde `develop` a `main` para incorporar sus pruebas | Pendiente |
+| FP-07 | Lista de deseos / Favoritos | `Wishlist` | Evita duplicados `(user_id, property_id)` y protege redirecciones y CSRF | Cubierto |
 
 ---
 
@@ -64,6 +65,8 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 | CP-06 | Reseñas | Intervalos de 0.5 estrellas (`0.5` a `5.0`) | Inválido | `rating = 3.3` o `0.0` o `5.5` en `ReviewService.addReview` | Lanza `IllegalArgumentException` sin guardar | Media |
 | CP-07 | Reseñas | Recálculo atómico de valoración media | Válido | Añadir reseña `4.5` a inmueble con reseña previa `4.0` | `rating = 4.3` y `reviewCount = 2` guardados en `Property` | Alta |
 | CP-08 | Reservas | Prevención de solapamiento y autorización de cancelación | Inválido | Cancelar reserva por usuario distinto al inquilino | Lanza `UnauthorizedBookingActionException` | Alta |
+| CP-09 | Favoritos | Evitar duplicado `(user_id, property_id)` en wishlist | Inválido | Guardar `WishlistItem` ya existente para el mismo usuario e inmueble | Lanza `DataIntegrityViolationException` / `IllegalStateException` | Media |
+| CP-10 | Favoritos | Protección frente a redirecciones externas (open-redirect) | Inválido | `POST /favoritos/10/toggle` con `redirectTo=https://evil.example.com` | Redirige de forma segura a `/properties/10` | Alta |
 
 ---
 
@@ -105,6 +108,9 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 | FP-03 | `HomeControllerTest` | Web | Home pública/autenticada y `/search` | Implementada (4 tests) |
 | FP-05 | `ReviewRepositoryTest` | Repositorio (`@DataJpaTest`) | Listado ordenado y conteo por inmueble | Implementada (3 tests) |
 | FP-05 | `ReviewServiceTest` | Unitaria | Validación de rangos, comentarios y recálculo de media | Implementada (11 tests) |
+| FP-07 | `WishlistRepositoryTest` | Repositorio (`@DataJpaTest`) | Orden, existencia, conteo, borrado y unicidad `(user_id, property_id)` | Implementada (5 tests) |
+| FP-07 | `WishlistServiceTest` | Unitaria | Añadir, eliminar, toggle, duplicados y validaciones | Implementada (11 tests) |
+| FP-07 | `WishlistControllerTest` | Web (`@WebMvcTest`) | Control de acceso, CSRF, toggle, open-redirect y borrado | Implementada (7 tests) |
 
 ---
 
@@ -120,7 +126,15 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 
 ## 8. Defecto deliberado — Evidencia S6
 
-> Pendiente de ejecutar y documentar formalmente sobre una prueba seleccionada (ciclo `verde → rojo → verde`) junto con la ficha `docs/ai/AI-02-hito-pruebas-verificacion.md`.
+- **Objetivo:** Verificar que la suite automatizada detecta una relajación real en la regla de validación temporal de búsqueda (`#19`, caso `CP-03`).
+- **Archivo y punto modificado temporalmente:** `src/main/java/es/uclm/rental_platform/service/PropertyService.java` (línea 113).
+- **Prueba ejecutada (sin modificar):** `PropertyServiceTest#search_WhenCheckOutNotAfterCheckIn_ReturnsError`.
+- **Comando:** `.\mvnw.cmd test -Dtest=PropertyServiceTest#search_WhenCheckOutNotAfterCheckIn_ReturnsError`
+- **Ciclo `verde → rojo → verde`:**
+  1. **Verde inicial:** Con `if (!checkout.isAfter(checkin))` → `Tests run: 1, Failures: 0, Errors: 0, Skipped: 0` (`BUILD SUCCESS`).
+  2. **Rojo controlado:** Se sustituyó temporalmente la condición por `if (checkout.isBefore(checkin))` para aceptar `checkin == checkout` → `Tests run: 1, Failures: 1, Errors: 0, Skipped: 0` (`BUILD FAILURE`: `AssertionFailedError: expected: <true> but was: <false>` en `PropertyServiceTest.java:130`).
+  3. **Verde restaurado:** Se restauró `if (!checkout.isAfter(checkin))` y se re-ejecutó la prueba (`1/1` verde) y el ciclo completo `.\mvnw.cmd clean verify` (`138/138` verde).
+- **Evidencia completa:** Recogida en `docs/ai/AI-02-hito-pruebas-verificacion.md`.
 
 ---
 
@@ -135,8 +149,8 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 
 ### Última ejecución
 
-- **Fecha:** 2026-12-01
-- **Resultado:** `BUILD SUCCESS` — **115 tests ejecutados, 0 fallos, 0 errores, 0 omitidos**.
+- **Fecha:** 2026-12-15 (`main` @ `b02dee1`)
+- **Resultado:** `BUILD SUCCESS` — **138 tests ejecutados, 0 fallos, 0 errores, 0 omitidos**.
 - **Incidencias:** Ninguna (en JDK 25 con ruta de usuario acentuada se configuró `mock-maker-subclass` en `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`).
 
 ---
@@ -145,32 +159,33 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 
 ### 10.1 Verificación — S7 · Maven y Surefire
 
-- **Fecha de verificación:** 2026-12-01
-- **Rama verificada:** `test/property-review-jacoco`
+- **Fecha de verificación:** 2026-12-15
+- **Rama verificada:** `main` (`b02dee1`)
 - **Comando ejecutado:** `.\mvnw.cmd clean verify`
-- **Resultado:** `BUILD SUCCESS` (`Tests run: 115, Failures: 0, Errors: 0, Skipped: 0`)
-- **Informes Surefire:** `target/surefire-reports/` (14 clases de test)
+- **Resultado:** `BUILD SUCCESS` (`Tests run: 138, Failures: 0, Errors: 0, Skipped: 0`)
+- **Informes Surefire:** `target/surefire-reports/` (17 clases de test)
 
 ### 10.2 Cobertura — S7 · JaCoCo
 
 - **Informe generado:** `target/site/jacoco/index.html` y `target/site/jacoco/jacoco.xml` (JaCoCo `0.8.14`)
 - **Cobertura global observada:**
-  - Instrucciones: **83,3 %** (`2079` cubiertas / `418` perdidas)
-  - Ramas: **64,1 %** (`182` cubiertas / `102` perdidas)
-  - Líneas: **83,9 %** (`480` cubiertas / `92` perdidas)
-  - Clases: **24 / 24** ejercitadas
+  - Instrucciones: **82,8 %** (`2427` cubiertas / `504` perdidas)
+  - Ramas: **63,6 %** (`215` cubiertas / `123` perdidas)
+  - Líneas: **83,3 %** (`573` cubiertas / `115` perdidas)
+  - Clases: **27 / 27** ejercitadas
 - **Cobertura por paquete (instrucciones / ramas):**
-  - `es.uclm.rental_platform.service`: **88,3 %** / **79,7 %**
-  - `es.uclm.rental_platform.web`: **87,0 %** / **56,7 %**
-  - `es.uclm.rental_platform.domain`: **67,9 %** / **33,3 %**
+  - `es.uclm.rental_platform.service`: **88,5 %** / **79,7 %**
+  - `es.uclm.rental_platform.web`: **84,4 %** / **53,3 %**
+  - `es.uclm.rental_platform.domain`: **67,6 %** / **33,3 %**
   - `es.uclm.rental_platform.persistence`: **87,5 %**
   - `es.uclm.rental_platform.security`: **100,0 %**
   - `es.uclm.rental_platform.service.exception`: **100,0 %**
+  - `es.uclm.rental_platform` (`RentalPlatformApplication`): **37,5 %**
 
 ### 10.3 Interpretación y decisión — S7
 
-- **Carencia o riesgo detectado:** Quedan ramas secundarias en constructores/getters de compatibilidad de `Property` (`domain`, 33,3 % ramas) y en la pasarela de pagos (`feat/20-pago`, actualmente solo en `develop`).
-- **Decisión:** Mantener sin cambios en `main` tras cubrir completamente servicios, repositorios y controladores de inmuebles, búsqueda y reseñas; incorporar pruebas equivalentes para `Payment` cuando `develop` se integre en `main`.
+- **Carencia o riesgo detectado:** Quedan ramas secundarias en constructores/getters de compatibilidad de `Property` (`domain`, 33,3 % ramas), las nuevas ramas de validación estricta de rol y `findByEmail` añadidas recientemente en `UserService` (`10` ramas perdidas), y la pasarela de pagos (`feat/20-pago`, actualmente solo en `develop`).
+- **Decisión:** Mantener sin cambios artificiales en `main` las ramas de compatibilidad de `Property` tras cubrir servicios, repositorios y controladores de inmuebles, búsqueda, reseñas y favoritos; incorporar pruebas equivalentes para `Payment` cuando `develop` se integre en `main`, y dejar anotada la ampliación menor de `UserServiceTest` para las ramas nuevas de rol/`findByEmail`.
 
 ### 10.4 Sonar — S8 · Contexto para nuevas necesidades de prueba
 
@@ -182,12 +197,13 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 
 | Pendiente / mejora | Motivo | Prioridad | Responsable | Estado |
 |---|---|---|---|---|
+| Evidencia defecto deliberado S6 y ficha `AI-02` | Completar el cierre formal del Hito 2 | Alta | Equipo AlohaRent | Completado |
 | Pruebas de `Payment` (`Repository`/`Service`/`Controller`) | La funcionalidad está en `develop` pendiente de merge a `main` | Alta | Equipo AlohaRent | Pendiente |
-| Evidencia defecto deliberado S6 y ficha `AI-02` | Completar el cierre formal del Hito 2 | Alta | Equipo AlohaRent | Pendiente |
 | Integración con SonarQube (S8) | Obtener línea base de calidad y cobertura en servidor | Media | Equipo AlohaRent | Pendiente |
+| Cubrir ramas nuevas de validación de rol y `findByEmail` en `UserService` | Últimos commits en `main` añadieron validaciones de rol y búsqueda por email | Baja | Equipo AlohaRent | Pendiente |
 
 ---
 
 ## 12. Resumen del estado de pruebas
 
-El proyecto cuenta con **115 tests automatizados** reproducibles con `.\mvnw.cmd clean verify` cubriendo usuarios/seguridad, reservas, inmuebles, búsqueda por disponibilidad y reseñas, con **83,3 % de cobertura global de instrucciones** medida por JaCoCo `0.8.14`. Queda pendiente ejecutar el experimento de defecto deliberado + ficha `AI-02`, integrar `Payment` desde `develop` con sus pruebas y conectar SonarQube en S8.
+El proyecto cuenta con **138 tests automatizados** en **17 clases** reproducibles con `.\mvnw.cmd clean verify` cubriendo usuarios/seguridad, reservas, inmuebles, búsqueda por disponibilidad, reseñas y favoritos (`Wishlist`), con **82,8 % de cobertura global de instrucciones** medida por JaCoCo `0.8.14`. Con el experimento de defecto deliberado (`verde → rojo → verde`) y la ficha `docs/ai/AI-02-hito-pruebas-verificacion.md` queda cerrado formalmente el **Hito 2**; permanecen pendientes las pruebas de `Payment` (sujetas a su integración desde `develop`), las ramas nuevas de `UserService` y la conexión con SonarQube en S8.
