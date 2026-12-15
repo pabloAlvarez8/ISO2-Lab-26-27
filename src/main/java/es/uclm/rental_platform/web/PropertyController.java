@@ -3,7 +3,6 @@ package es.uclm.rental_platform.web;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.domain.Review;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.service.PropertyService;
 import es.uclm.rental_platform.service.ReviewService;
 import es.uclm.rental_platform.service.WishlistService;
@@ -23,16 +22,13 @@ import java.util.List;
 public class PropertyController {
 
     private final PropertyService propertyService;
-    private final PropertyRepository propertyRepository;
     private final ReviewService reviewService;
     private final WishlistService wishlistService;
 
     public PropertyController(PropertyService propertyService,
-                              PropertyRepository propertyRepository,
                               ReviewService reviewService,
                               WishlistService wishlistService) {
         this.propertyService = propertyService;
-        this.propertyRepository = propertyRepository;
         this.reviewService = reviewService;
         this.wishlistService = wishlistService;
     }
@@ -73,7 +69,7 @@ public class PropertyController {
             Model model,
             RedirectAttributes redirectAttributes) {
 
-        Property property = propertyRepository.findById(propertyId).orElse(null);
+        Property property = propertyService.findById(propertyId).orElse(null);
         if (property == null) {
             redirectAttributes.addFlashAttribute("error", "El alojamiento seleccionado no existe.");
             return "redirect:/";
