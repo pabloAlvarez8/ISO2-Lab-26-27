@@ -5,7 +5,6 @@ import es.uclm.rental_platform.persistence.UserRepository;
 import es.uclm.rental_platform.service.exception.InvalidCredentialsException;
 import es.uclm.rental_platform.service.exception.InvalidRegistrationDataException;
 import es.uclm.rental_platform.service.exception.UserAlreadyExistsException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,8 +51,18 @@ public class UserService {
             throw new UserAlreadyExistsException("El correo electrónico ya está registrado.");
         }
 
+        String assignedRole;
+        if (role == null || role.isBlank()) {
+            assignedRole = "TENANT";
+        } else {
+            String normalizedRole = role.trim().toUpperCase();
+            if (!"TENANT".equals(normalizedRole) && !"LANDLORD".equals(normalizedRole)) {
+                throw new InvalidRegistrationDataException("Rol de usuario no válido. Solo se permiten TENANT o LANDLORD.");
+            }
+            assignedRole = normalizedRole;
+        }
+
         String hashedPassword = passwordEncoder.encode(rawPassword);
-        String assignedRole = (role == null || role.isBlank()) ? "TENANT" : role;
 
         User newUser = new User();
         newUser.setName(name.trim());
