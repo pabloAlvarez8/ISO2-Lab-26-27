@@ -95,3 +95,54 @@ Este plan aplica a la base actual en `main` (Spring Boot `3.3.4`, Java `21`, Spr
 - **Mantenibilidad:** las `1152` incidencias se concentran en `CODE_SMELL`. El volumen está fuertemente inflado por reglas de estilo/formato del perfil `Software&Solutions` (`java:S1106` llave en nueva línea: `311`; `java:S1120` indentación: `303`; `java:S2698` mensajes en aserciones JUnit: `171`; `java:S3578` nombres de tests: `133`; `java:S1451` cabecera de fichero: `32`), que por sí solas suman **950 de las 1152 incidencias (82,5 %)** sin implicar defectos funcionales.
 - **Incidencias estructurales reales:** quitando el ruido puramente de estilo/cabecera, destacan problemas reales de complejidad (`java:S1541`, `java:S3776`), exceso de parámetros (`java:S107`), literales duplicados (`java:S1192`), excepciones capturadas sin registro (`java:S1166`), métodos duplicados/firma en `Property` (`java:S4144`, `java:S1448`, `java:S2047`) y un test de arranque sin aserción (`java:S2699`).
 
+---
+
+## 6. Registro e interpretación de incidencias priorizadas
+
+### 6.1. Prioridad alta (afectan mantenibilidad, testabilidad o diagnóstico de fallos)
+| Regla | Sev. | Ubicación | Problema / Causa | Impacto real | Decisión |
+|---|---|---|---|---|---|
+| `java:S1541`, `java:S3776`, `java:S1142` | CRITICAL / MAJOR | `service/PropertyService.java:97` (`search`) | Complejidad ciclomática `20` (>10), cognitiva `21` (>15) y `8` `return` (>3) al validar fechas, huéspedes, precio, valoración y reseñas en un único método | Dificulta mantener y ampliar filtros de búsqueda sin riesgo de regresión | **Candidata principal Hito 3 (S9)**: extraer validaciones privadas manteniendo el contrato |
+| `java:S1541`, `java:S3776` | CRITICAL | `service/ReviewService.java:31` (`addReview`) | Complejidad ciclomática `16` y cognitiva `16` por validaciones y cálculo de media acoplados | Aumenta coste de cambios en reglas de valoración | **Candidata Hito 3 (S9)** o refactor en próxima iteración |
+| `java:S1541` | CRITICAL | `web/HomeController.java:40`, `service/UserService.java:30`, `service/PropertyService.java:25` | Complejidad ciclomática `13`–`15` por múltiples comprobaciones en un solo método | Mantenibilidad media; cubierta actualmente por tests | Planificar extracción de helpers |
+| `java:S1166` | MAJOR (`9`) | `BookingController` (`97, 100, 130`), `PropertyController` (`65, 116`), `WishlistController` (`73, 93`), `AuthController` (`42, 64`) | Captura de excepciones para flash attributes sin registro en log | Oculta trazas en servidor ante fallos inesperados | Añadir logger SLF4J en controladores afectados en mantenimiento |
+
+### 6.2. Prioridad media (deuda acotada de diseño o limpieza)
+| Regla | Sev. | Ubicación | Problema / Causa | Impacto real | Decisión |
+|---|---|---|---|---|---|
+| `java:S1192` | CRITICAL (`5`) | `BookingController` (`62, 67`), `PropertyController` (`38`), `WishlistController` (`48`), `SecurityConfig` (`22`) | Literales repetidos (`"redirect:/login"`, `"loggedUser"`, `"error"`, `"/login"`) | Riesgo menor de erratas al renombrar rutas o atributos de sesión | Extraer constantes privadas |
+| `java:S4144`, `java:S1448`, `java:S2047` | MAJOR | `domain/Property.java` (`12, 210, 218, 222`) | Getters booleanos duplicados (`getAvailable`/`isAvailable`, `getDirectBooking`/`isDirectBooking`) y `37` métodos en la entidad | Duplicación menor heredada por compatibilidad entre vistas y servicios | Revisar tras unificar uso en plantillas Thymeleaf |
+| `java:S2208` | CRITICAL (`3`) | `Booking.java:4`, `User.java:3`, `BookingController.java:18` | Imports con comodín (`*`) | Legibilidad / riesgo menor de colisión de nombres | Sustituir por imports explícitos |
+| `java:S107` | MAJOR (`7`) | `Property.java` (`77, 82, 87`), `PropertyRepository.java:29`, `PropertyService.java` (`84, 97, 163`) | Más de 7 parámetros en búsqueda y constructores | Dificulta llamadas posicionales | Aceptada temporalmente; encapsular en DTO/criterio de búsqueda en futura evolución |
+| `java:S2699` | BLOCKER (`1`) | `RentalPlatformApplicationTests.java:10` | Test `contextLoads()` sin aserción explícita | Verifica arranque de contexto Spring; impacto funcional nulo | Aceptada o añadir aserción de beans críticos si se revisa suite |
+
+### 6.3. Prioridad baja / pospuestas con justificación
+- **Reglas de estilo y convenciones del perfil `Software&Solutions` (`950` incidencias, 82,5 %):** `java:S1106` (`311`), `java:S1120` (`303`), `java:S2698` (`171`), `java:S3578` (`133`) y `java:S1451` (`32`). **Decisión:** posponerlas conscientemente; aplicar formateo masivo sin impacto funcional contaminaría el historial Git sin aportar valor al producto ni a las pruebas.
+- **Documentación de paquetes (`java:S1228`, `8`) y `var` (`java:S6212`, `32` INFO):** pospuestas por impacto nulo en fiabilidad o mantenibilidad crítica.
+
+---
+
+## 7. Candidatos para Hito 3 (S9 · Mantenimiento)
+
+1. **Candidato 1 (principal): `PropertyService.search` (`java:S1541`, `java:S3776`, `java:S1142`)**
+   - **Motivo:** método más complejo del núcleo (`CC=20`, `CogC=21`, `8` returns) en un flujo crítico ya protegido por `PropertyServiceTest` y `HomeControllerTest`.
+   - **Intervención prevista:** refactorización perfectiva extrayendo métodos privados de validación (`validateDates`, `validateNumericFilters`) sin alterar firmas ni reglas, reduciendo complejidad por debajo del umbral (`<=10` / `<=15`) y verificando regresión + nuevo escaneo Sonar.
+2. **Candidato 2: `ReviewService.addReview` (`java:S1541`, `java:S3776`)**
+   - **Motivo:** complejidad `16` en validación y recálculo de valoración, protegida por `ReviewServiceTest`.
+
+---
+
+## 8. Comparación antes/después (S8 → S9) y revisión
+
+| Dimensión | Línea base S8 (`2026-12-17`) | Estado tras S9 | Variación |
+|---|---|---|---|
+| Quality Gate | `OK` | *[Pendiente S9]* | — |
+| Bugs / Vulnerabilidades | `0 / 0` | *[Pendiente S9]* | — |
+| Code Smells (totales) | `1152` (`3572 min`) | *[Pendiente S9]* | — |
+| Complejidad `PropertyService.search` | `CC=20` / `CogC=21` (`java:S1541`, `S3776`) | *[Pendiente S9]* | — |
+| Cobertura JaCoCo (instr. / ramas) | `82,8 %` / `63,6 %` (`138/138` tests) | *[Pendiente S9]* | — |
+
+### Próxima revisión
+- **Sesión:** S9 (Mantenimiento de la calidad / Hito 3) tras aplicar el refactor acotado y ejecutar `.\mvnw.cmd clean verify sonar:sonar`.
+
+
