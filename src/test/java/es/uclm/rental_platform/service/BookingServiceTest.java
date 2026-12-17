@@ -380,6 +380,83 @@ class BookingServiceTest {
     }
 
     @Test
+    void cancelBooking_WhenStatusIsPending_CancelsAndSaves() {
+        // Arrange (TC-C02: estado inicial PENDING)
+        LocalDate checkIn = LocalDate.now().plusDays(2);
+        LocalDate checkOut = LocalDate.now().plusDays(5);
+        Booking booking = new Booking(sampleProperty, sampleTenant, checkIn, checkOut, 2, 300.0, BookingStatus.PENDING);
+        booking.setId(99L);
+
+        when(bookingRepository.findById(99L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        Booking cancelled = bookingService.cancelBooking(99L, 1L);
+
+        // Assert
+        assertEquals(BookingStatus.CANCELLED, cancelled.getStatus());
+        verify(bookingRepository, times(1)).save(booking);
+    }
+
+    @Test
+    void cancelBooking_WhenAlreadyCancelled_RemainsCancelledAndSaves() {
+        // Arrange (TC-C03: estado inicial CANCELLED, idempotencia actual)
+        LocalDate checkIn = LocalDate.now().plusDays(2);
+        LocalDate checkOut = LocalDate.now().plusDays(5);
+        Booking booking = new Booking(sampleProperty, sampleTenant, checkIn, checkOut, 2, 300.0, BookingStatus.CANCELLED);
+        booking.setId(99L);
+
+        when(bookingRepository.findById(99L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        Booking cancelled = bookingService.cancelBooking(99L, 1L);
+
+        // Assert
+        assertEquals(BookingStatus.CANCELLED, cancelled.getStatus());
+        verify(bookingRepository, times(1)).save(booking);
+    }
+
+    @Test
+    void cancelBooking_WhenBookingNotFound_ThrowsBookingNotFoundException() {
+        // Arrange (TC-C04: D1 rama vacía con bookingId inexistente)
+        when(bookingRepository.findById(404L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThrows(BookingNotFoundException.class, () ->
+                bookingService.cancelBooking(404L, 1L));
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    @Test
+    void cancelBooking_WhenBookingIdIsNull_ThrowsBookingNotFoundException() {
+        // Arrange (TC-C05: bookingId == null)
+        when(bookingRepository.findById(null)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThrows(BookingNotFoundException.class, () ->
+                bookingService.cancelBooking(null, 1L));
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    @Test
+    void cancelBooking_WhenUserIdIsNull_ThrowsUnauthorizedAndDoesNotModifyStatus() {
+        // Arrange (TC-C07: userId == null, sin NullPointerException ni mutación de estado)
+        LocalDate checkIn = LocalDate.now().plusDays(2);
+        LocalDate checkOut = LocalDate.now().plusDays(5);
+        Booking booking = new Booking(sampleProperty, sampleTenant, checkIn, checkOut, 2, 300.0, BookingStatus.CONFIRMED);
+        booking.setId(99L);
+
+        when(bookingRepository.findById(99L)).thenReturn(Optional.of(booking));
+
+        // Act & Assert
+        assertThrows(UnauthorizedBookingActionException.class, () ->
+                bookingService.cancelBooking(99L, null));
+        assertEquals(BookingStatus.CONFIRMED, booking.getStatus());
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    @Test
     void getBookingById_ThrowsBookingNotFoundException_WhenNotFound() {
         when(bookingRepository.findById(123L)).thenReturn(Optional.empty());
 
