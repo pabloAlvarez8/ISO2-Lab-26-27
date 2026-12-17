@@ -163,3 +163,11 @@ For each relevant AI-assisted task, record:
 - **Human Review & Adjustments:** Human developer reviewed and approved the implementation plan before any file modifications; verified that `PropertyService.java` was restored identically (`git diff -- src/` empty), no tests were added/weakened/deleted, and Git write operations remain strictly manual.
 - **Verification Executed:** `.\mvnw.cmd test -Dtest=PropertyServiceTest#search_WhenCheckOutNotAfterCheckIn_ReturnsError` (`verde → rojo [AssertionFailedError at line 130] → verde`) and `.\mvnw.cmd clean verify` passing 100% (`138/138` tests across 17 classes, `BUILD SUCCESS`, JaCoCo `82.8%` instructions / `63.6%` branches / `83.3%` lines).
 - **Evidence Sheet:** `docs/ai/AI-02-hito-pruebas-verificacion.md`
+
+### Entry 2.3 — UserService Role Validation & findByEmail Branch Tests (test/user-service-branches)
+- **Date & Milestone:** `2026-12-17` | `Hito 2`
+- **Branch / Task:** `test/user-service-branches` — Cover remaining secondary branches in `UserService` (`registerUser` role validation/defaulting/normalization and `findByEmail`) without modifying production code, `TEST_PLAN.md`, or `AGENTS.md`.
+- **AI Agent / Model Used:** Antigravity.
+- **AI Proposal Summary:** Proposed and added 10 test executions (6 test methods, 2 parameterized) in `UserServiceTest.java`: default `TENANT` role for `null`/empty/blank input, whitespace/lowercase role normalization (`" landlord "`), invalid role rejection (`"ADMIN"`), and `findByEmail` for `null`/empty/blank, matching normalized email, and non-existent email.
+- **Human Review & Adjustments:** Team reviewed and approved the minimal test-only plan before creating branch `test/user-service-branches` and editing `UserServiceTest.java`.
+- **Verification Executed:** `.\mvnw.cmd test -Dtest=UserServiceTest` (`25/25` tests passing, `BUILD SUCCESS`) and `.\mvnw.cmd clean verify` (`148/148` tests passing across 17 classes, `BUILD SUCCESS`).
