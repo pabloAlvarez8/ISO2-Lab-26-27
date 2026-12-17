@@ -8,8 +8,8 @@
 - **Equipo / empresa:** AlohaRent
 - **Integrantes:** Pablo Álvarez Peinado, Daira Lucia Garcia Mendez, Adrián Rafael de la Cruz de la Rosa, Alberto López Alcázar, Daniel Fernandez Palacios
 - **Repositorio:** `pabloAlvarez8/ISO2-Lab-26-27`
-- **Versión del documento:** 0.1
-- **Fecha de creación:** 2026-12-17
+- **Versión del documento:** 1.0
+- **Fecha de actualización:** 2026-12-17
 - **Sprint / bloque actual:** Bloque 2–3 (S8 Calidad y preparación de S9 Mantenimiento)
 
 ---
@@ -59,3 +59,39 @@ Este plan aplica a la base actual en `main` (Spring Boot `3.3.4`, Java `21`, Spr
 - Compilación y verificación limpia en green: `.\mvnw.cmd clean verify` (`138/138` pruebas Surefire pasando en `17` clases, `0` fallos, `0` errores).
 - Informe de cobertura JaCoCo (`0.8.14`) generado en `target/site/jacoco/jacoco.xml` y revisable en `target/site/jacoco/index.html` (`82,8 %` instrucciones, `63,6 %` ramas, `83,3 %` líneas sobre `27` clases).
 - Todo cambio entra mediante rama específica, commits atómicos y Pull Request revisada por pares, sin secretos ni credenciales en el historial.
+
+---
+
+## 5. Línea base de calidad en SonarQube (S8)
+
+### 5.1. Identificación del análisis
+- **Fecha del análisis:** 2026-12-17 (`17:51:46 CET`)
+- **Rama / commit analizado:** `chore/sonar-quality-baseline` (`c5ee0f6`, base funcional `main` `b02dee1`)
+- **Servidor SonarQube:** `http://172.20.48.132:9000` (v10.4.1.88267)
+- **Project Key:** `AlohaRent` (`rental-platform`)
+- **Analysis ID / Task ID:** `334929a6-e33a-400c-bed2-28eb690303b3` / `9c6a4ea5-a996-4f0d-bdba-16bb0a79ac9a` (`status: SUCCESS`, `0` warnings)
+- **Comando ejecutado:** `.\mvnw.cmd clean verify sonar:sonar` (con `$env:SONAR_TOKEN` en entorno de usuario)
+
+### 5.2. Quality Profile y Quality Gate
+- **Quality Profile (Java):** `Software&Solutions` (`639` reglas activas, actualizado `2026-12-15`)
+- **Quality Profiles restantes (XML, HTML, Text, Secrets):** `Sonar way`
+- **Estado del Quality Gate:** `OK` (`PASS`, `ignoredConditions: false`)
+
+### 5.3. Métricas de partida (línea base)
+| Indicador | Valor observado | Fuente |
+|---|---|---|
+| Bugs (`BUG`) | `0` | SonarQube (`api/issues/search`) |
+| Vulnerabilidades (`VULNERABILITY`) | `0` | SonarQube (`api/issues/search`) |
+| Code Smells (`CODE_SMELL`) | `1152` (`1152` en `MAINTAINABILITY`) | SonarQube (`api/issues/search`) |
+| Esfuerzo estimado de deuda técnica | `3572 min` (`59 h 32 min`) | SonarQube (`effortTotal`) |
+| Severidades clásicas (`BLOCKER / CRITICAL / MAJOR / MINOR / INFO`) | `33 / 15 / 105 / 967 / 32` | SonarQube (`api/issues/search`) |
+| Severidades de impacto CCT (`HIGH / MEDIUM / LOW`) | `49 / 104 / 999` | SonarQube (`api/issues/search`) |
+| Pruebas automatizadas (Surefire) | `138` ejecutadas (`0` fallos, `0` errores, `0` omitidos en `17` clases) | Maven Surefire (`target/surefire-reports`) |
+| Cobertura JaCoCo importada (`jacoco.xml`) | `82,8 %` instrucciones (`2427/2931`), `63,6 %` ramas (`215/338`), `83,3 %` líneas (`573/688`) en `27` clases | JaCoCo `0.8.14` + `Sensor JaCoCo XML Report Importer` |
+| Líneas de código (`ncloc`), duplicación y Security Hotspots agregados | Ver dashboard web (`http://172.20.48.132:9000/dashboard?id=AlohaRent`) | Acceso REST restringido para token de análisis (`403`) |
+
+### 5.4. Lectura crítica de la línea base
+- **Fiabilidad y seguridad estática:** `0` bugs y `0` vulnerabilidades abiertas en el análisis inicial.
+- **Mantenibilidad:** las `1152` incidencias se concentran en `CODE_SMELL`. El volumen está fuertemente inflado por reglas de estilo/formato del perfil `Software&Solutions` (`java:S1106` llave en nueva línea: `311`; `java:S1120` indentación: `303`; `java:S2698` mensajes en aserciones JUnit: `171`; `java:S3578` nombres de tests: `133`; `java:S1451` cabecera de fichero: `32`), que por sí solas suman **950 de las 1152 incidencias (82,5 %)** sin implicar defectos funcionales.
+- **Incidencias estructurales reales:** quitando el ruido puramente de estilo/cabecera, destacan problemas reales de complejidad (`java:S1541`, `java:S3776`), exceso de parámetros (`java:S107`), literales duplicados (`java:S1192`), excepciones capturadas sin registro (`java:S1166`), métodos duplicados/firma en `Property` (`java:S4144`, `java:S1448`, `java:S2047`) y un test de arranque sin aserción (`java:S2699`).
+
