@@ -75,6 +75,124 @@ class PropertyServiceTest {
     }
 
     @Test
+    void registerProperty_WhenMinimumValidBoundariesZeroPriceAndCapacityOne_SavesAndReturnsProperty() {
+        // Arrange (TC-R01: pricePerNight == 0.0, capacity == 1)
+        Property property = new Property("Calle Límite 1", 0.0, "Apartamento", "Madrid", 1, true);
+        when(propertyRepository.existsByAddress("Calle Límite 1")).thenReturn(false);
+        when(propertyRepository.save(property)).thenReturn(property);
+
+        // Act
+        Property saved = propertyService.registerProperty(property);
+
+        // Assert
+        assertNotNull(saved);
+        assertEquals(0.0, saved.getPricePerNight(), 0.001);
+        assertEquals(1, saved.getCapacity());
+        assertTrue(saved.isAvailable());
+        verify(propertyRepository).save(property);
+    }
+
+    @Test
+    void registerProperty_WhenMinPlusBoundariesAndAvailableFalse_PreservesAvailableFalse() {
+        // Arrange (TC-R02: pricePerNight == 0.01, capacity == 2, available == false)
+        Property property = new Property("Calle Sol 2", 0.01, "Apartamento", "Madrid", 2, true);
+        property.setAvailable(false);
+        when(propertyRepository.existsByAddress("Calle Sol 2")).thenReturn(false);
+        when(propertyRepository.save(property)).thenReturn(property);
+
+        // Act
+        Property saved = propertyService.registerProperty(property);
+
+        // Assert
+        assertNotNull(saved);
+        assertEquals(0.01, saved.getPricePerNight(), 0.0001);
+        assertEquals(2, saved.getCapacity());
+        assertFalse(saved.isAvailable());
+        verify(propertyRepository).save(property);
+    }
+
+    @Test
+    void registerProperty_WhenAddressAndTextFieldsNullAndMaxBoundaries_SkipsDuplicateCheckAndSaves() {
+        // Arrange (TC-R04: address/title/city/destination/type/propertyType == null, extremos superiores)
+        Property property = new Property();
+        property.setPricePerNight(Double.MAX_VALUE);
+        property.setCapacity(Integer.MAX_VALUE);
+        when(propertyRepository.save(property)).thenReturn(property);
+
+        // Act
+        Property saved = propertyService.registerProperty(property);
+
+        // Assert
+        assertNotNull(saved);
+        assertNull(saved.getAddress());
+        assertEquals(Double.MAX_VALUE, saved.getPricePerNight());
+        assertEquals(Integer.MAX_VALUE, saved.getCapacity());
+        verify(propertyRepository, never()).existsByAddress(any());
+        verify(propertyRepository).save(property);
+    }
+
+    @Test
+    void registerProperty_WhenAddressIsEmptyStringAndNotDuplicate_ChecksExistenceAndSaves() {
+        // Arrange (TC-R05: address == "")
+        Property property = new Property("", 1.0, "Apartamento", "Madrid", 1, true);
+        when(propertyRepository.existsByAddress("")).thenReturn(false);
+        when(propertyRepository.save(property)).thenReturn(property);
+
+        // Act
+        Property saved = propertyService.registerProperty(property);
+
+        // Assert
+        assertNotNull(saved);
+        assertEquals("", saved.getAddress());
+        verify(propertyRepository).existsByAddress("");
+        verify(propertyRepository).save(property);
+    }
+
+    @Test
+    void registerProperty_WhenPriceIsMinusZeroPointZeroOne_ThrowsIllegalArgumentException() {
+        // Arrange (TC-R08: pricePerNight == -0.01)
+        Property property = new Property("Calle Mayor 5", -0.01, "Apartamento", "Madrid", 4, true);
+        when(propertyRepository.existsByAddress("Calle Mayor 5")).thenReturn(false);
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class, () -> propertyService.registerProperty(property));
+        verify(propertyRepository, never()).save(any());
+    }
+
+    @Test
+    void registerProperty_WhenPriceIsNegativeDoubleMaxValue_ThrowsIllegalArgumentException() {
+        // Arrange (TC-R10: pricePerNight == -Double.MAX_VALUE)
+        Property property = new Property("Calle Mayor 5", -Double.MAX_VALUE, "Apartamento", "Madrid", 4, true);
+        when(propertyRepository.existsByAddress("Calle Mayor 5")).thenReturn(false);
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class, () -> propertyService.registerProperty(property));
+        verify(propertyRepository, never()).save(any());
+    }
+
+    @Test
+    void registerProperty_WhenCapacityIsMinusOne_ThrowsIllegalArgumentException() {
+        // Arrange (TC-R12: capacity == -1)
+        Property property = new Property("Calle Mayor 5", 90.0, "Apartamento", "Madrid", -1, true);
+        when(propertyRepository.existsByAddress("Calle Mayor 5")).thenReturn(false);
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class, () -> propertyService.registerProperty(property));
+        verify(propertyRepository, never()).save(any());
+    }
+
+    @Test
+    void registerProperty_WhenCapacityIsIntegerMinValue_ThrowsIllegalArgumentException() {
+        // Arrange (TC-R13: capacity == Integer.MIN_VALUE)
+        Property property = new Property("Calle Mayor 5", 90.0, "Apartamento", "Madrid", Integer.MIN_VALUE, true);
+        when(propertyRepository.existsByAddress("Calle Mayor 5")).thenReturn(false);
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class, () -> propertyService.registerProperty(property));
+        verify(propertyRepository, never()).save(any());
+    }
+
+    @Test
     void getAllProperties_ReturnsAllFromRepository() {
         List<Property> expected = List.of(new Property("Calle A", 70.0, "Loft", "Toledo", 2, true));
         when(propertyRepository.findAll()).thenReturn(expected);
