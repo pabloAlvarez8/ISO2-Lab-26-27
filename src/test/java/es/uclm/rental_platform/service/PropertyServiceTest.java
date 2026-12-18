@@ -229,6 +229,114 @@ class PropertyServiceTest {
     }
 
     @Test
+    void parseDate_WhenLeapYearDate_ReturnsLocalDate() {
+        // Arrange (TC-P02: fecha bisiesta válida)
+        String input = "2024-02-29";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertEquals(LocalDate.of(2024, 2, 29), result);
+    }
+
+    @Test
+    void parseDate_WhenFirstDayOfYear_ReturnsLocalDate() {
+        // Arrange (TC-P03a: primer día del año)
+        String input = "2026-01-01";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertEquals(LocalDate.of(2026, 1, 1), result);
+    }
+
+    @Test
+    void parseDate_WhenLastDayOfYear_ReturnsLocalDate() {
+        // Arrange (TC-P03b: último día del año)
+        String input = "2026-12-31";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertEquals(LocalDate.of(2026, 12, 31), result);
+    }
+
+    @Test
+    void parseDate_WhenEmptyString_ReturnsNull() {
+        // Arrange (TC-P05: cadena vacía exacta)
+        String input = "";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertNull(result);
+    }
+
+    @Test
+    void parseDate_WhenNullLiteralUppercaseWithSpaces_ReturnsNull() {
+        // Arrange (TC-P08: literal "null" en mayúsculas con espacios)
+        String input = "  NULL  ";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertNull(result);
+    }
+
+    @Test
+    void parseDate_WhenUndefinedLiteralMixedCaseWithSpaces_ReturnsNull() {
+        // Arrange (TC-P10: literal "undefined" con mayúscula y espacios)
+        String input = " Undefined ";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertNull(result);
+    }
+
+    @Test
+    void parseDate_WhenNonLeapYearFeb29_ReturnsNull() {
+        // Arrange (TC-P12: 29 de febrero en año no bisiesto)
+        String input = "2026-02-29";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertNull(result);
+    }
+
+    @Test
+    void parseDate_WhenMonthOutOfRange_ReturnsNull() {
+        // Arrange (TC-P13a: mes 13 fuera de rango)
+        String input = "2026-13-01";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertNull(result);
+    }
+
+    @Test
+    void parseDate_WhenIsoWithoutLeadingZeros_ReturnsNull() {
+        // Arrange (TC-P13b: fecha ISO sin ceros a la izquierda)
+        String input = "2026-1-5";
+
+        // Act
+        LocalDate result = propertyService.parseDate(input);
+
+        // Assert
+        assertNull(result);
+    }
+
+    @Test
     void search_WhenCheckInInPast_ReturnsError() {
         LocalDate past = LocalDate.now().minusDays(1);
         LocalDate future = LocalDate.now().plusDays(2);
