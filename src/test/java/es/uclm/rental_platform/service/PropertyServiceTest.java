@@ -327,4 +327,313 @@ class PropertyServiceTest {
                 BookingStatus.CONFIRMED
         );
     }
+
+    @Test
+    void search_WhenAllParametersNull_DelegatesAllNullsToRepository() {
+        // Arrange (TC-S01: todos los parámetros a null)
+        when(propertyRepository.searchProperties(
+                null, null, null, null, null, null, null, null, null, BookingStatus.CONFIRMED
+        )).thenReturn(List.of());
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                null, (LocalDate) null, null, null, null, null, null, null, null
+        );
+
+        // Assert
+        assertFalse(result.hasError());
+        assertTrue(result.getProperties().isEmpty());
+        verify(propertyRepository).searchProperties(
+                null, null, null, null, null, null, null, null, null, BookingStatus.CONFIRMED
+        );
+    }
+
+    @Test
+    void search_WhenMinimumValidBoundaries_NormalizesZerosAndDelegatesToRepository() {
+        // Arrange (TC-S02: fronteras mínimas válidas)
+        LocalDate checkin = LocalDate.now();
+        LocalDate checkout = checkin.plusDays(1);
+        Property match = new Property("Casa A", 0.0, "Casa", "A", 1, true);
+        when(propertyRepository.searchProperties(
+                "A", "Casa", 1, 0.0, null, null, null, checkin, checkout, BookingStatus.CONFIRMED
+        )).thenReturn(List.of(match));
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "A", checkin, checkout, 1, "Casa", 0.0, 0.0, 0, ""
+        );
+
+        // Assert
+        assertFalse(result.hasError());
+        assertEquals(1, result.getProperties().size());
+        verify(propertyRepository).searchProperties(
+                "A", "Casa", 1, 0.0, null, null, null, checkin, checkout, BookingStatus.CONFIRMED
+        );
+    }
+
+    @Test
+    void search_WhenCheckInOnlyAndMinPlusBoundaries_PreservesPositiveRatingAndReviews() {
+        // Arrange (TC-S03: solo checkin válido, fronteras min+ε / min+1, D9=T y D10=T)
+        LocalDate checkin = LocalDate.now().plusDays(1);
+        Property match = new Property("Piso Sol", 50.0, "Piso", "Madrid", 2, true);
+        when(propertyRepository.searchProperties(
+                null, "Piso", 2, 0.01, 0.01, 1, "sol", checkin, null, BookingStatus.CONFIRMED
+        )).thenReturn(List.of(match));
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "", checkin, null, 2, "Piso", 0.01, 0.01, 1, "sol"
+        );
+
+        // Assert
+        assertFalse(result.hasError());
+        assertEquals(1, result.getProperties().size());
+        verify(propertyRepository).searchProperties(
+                null, "Piso", 2, 0.01, 0.01, 1, "sol", checkin, null, BookingStatus.CONFIRMED
+        );
+    }
+
+    @Test
+    void search_WhenCheckOutOnlyAndMaxBoundaries_PreservesMaxValuesAndSkipsCheckOutValidation() {
+        // Arrange (TC-S04: solo checkout, extremos superiores y minRating == 5.0)
+        LocalDate checkout = LocalDate.now().minusDays(1);
+        Property match = new Property("Villa Toledo", 300.0, "Villa", "Toledo", 8, true);
+        when(propertyRepository.searchProperties(
+                "Toledo", "Villa", Integer.MAX_VALUE, Double.MAX_VALUE, 5.0,
+                Integer.MAX_VALUE, null, null, checkout, BookingStatus.CONFIRMED
+        )).thenReturn(List.of(match));
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "  Toledo ", null, checkout, Integer.MAX_VALUE, "Villa",
+                Double.MAX_VALUE, 5.0, Integer.MAX_VALUE, "   "
+        );
+
+        // Assert
+        assertFalse(result.hasError());
+        assertEquals(1, result.getProperties().size());
+        verify(propertyRepository).searchProperties(
+                "Toledo", "Villa", Integer.MAX_VALUE, Double.MAX_VALUE, 5.0,
+                Integer.MAX_VALUE, null, null, checkout, BookingStatus.CONFIRMED
+        );
+    }
+
+    @Test
+    void search_WhenMaxMinusRatingAndTwoReviews_PreservesFiltersAndDelegates() {
+        // Arrange (TC-S05b: minRating == 4.99, minReviews == 2, estancia de 2 noches)
+        LocalDate checkin = LocalDate.now().plusDays(2);
+        LocalDate checkout = checkin.plusDays(2);
+        Property match = new Property("Casa Cuenca", 120.0, "Casa", "Cuenca", 4, true);
+        when(propertyRepository.searchProperties(
+                "Cuenca", null, 2, 150.0, 4.99, 2, null, checkin, checkout, BookingStatus.CONFIRMED
+        )).thenReturn(List.of(match));
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Cuenca", checkin, checkout, 2, "", 150.0, 4.99, 2, null
+        );
+
+        // Assert
+        assertFalse(result.hasError());
+        assertEquals(1, result.getProperties().size());
+        verify(propertyRepository).searchProperties(
+                "Cuenca", null, 2, 150.0, 4.99, 2, null, checkin, checkout, BookingStatus.CONFIRMED
+        );
+    }
+
+    @Test
+    void search_WhenAllNineParametersProvidedAndNonEmpty_DelegatesAllFiltersIntact() {
+        // Arrange (TC-S05c: los 9 parámetros informados y no vacíos, ninguno normalizado a null)
+        LocalDate checkin = LocalDate.now().plusDays(4);
+        LocalDate checkout = checkin.plusDays(3);
+        Property match = new Property("Apartamento Triana", 180.0, "Apartamento", "Sevilla", 4, true);
+        when(propertyRepository.searchProperties(
+                "Sevilla", "Apartamento", 3, 200.0, 4.5, 5, "triana", checkin, checkout, BookingStatus.CONFIRMED
+        )).thenReturn(List.of(match));
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Sevilla", checkin, checkout, 3, "Apartamento", 200.0, 4.5, 5, "triana"
+        );
+
+        // Assert
+        assertFalse(result.hasError());
+        assertEquals(1, result.getProperties().size());
+        verify(propertyRepository).searchProperties(
+                "Sevilla", "Apartamento", 3, 200.0, 4.5, 5, "triana", checkin, checkout, BookingStatus.CONFIRMED
+        );
+    }
+
+    @Test
+    void search_WhenCheckInFarInPastWithCheckOut_ReturnsError() {
+        // Arrange (TC-S07: checkin == hoy - 30 con checkout informado)
+        LocalDate farPast = LocalDate.now().minusDays(30);
+        LocalDate checkout = LocalDate.now().plusDays(1);
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", farPast, checkout, 2, null, null, null, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenCheckOutBeforeCheckIn_ReturnsError() {
+        // Arrange (TC-S09: checkout == checkin - 1)
+        LocalDate checkin = LocalDate.now().plusDays(5);
+        LocalDate checkout = checkin.minusDays(1);
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", checkin, checkout, 2, null, null, null, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenCheckInInPastAndCheckOutNull_ReturnsError() {
+        // Arrange (TC-S10: D4 C4a=T, C4b=T — solo checkin en el pasado)
+        LocalDate pastCheckIn = LocalDate.now().minusDays(1);
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", pastCheckIn, null, 2, null, null, null, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenGuestsIsMinusOne_ReturnsError() {
+        // Arrange (TC-S12: guests == -1)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, -1, null, null, null, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenGuestsIsIntegerMinValue_ReturnsError() {
+        // Arrange (TC-S13: guests == Integer.MIN_VALUE)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, Integer.MIN_VALUE, null, null, null, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenMaxPriceIsMinusZeroPointZeroOne_ReturnsError() {
+        // Arrange (TC-S14: maxPrice == -0.01)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, 2, null, -0.01, null, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenMaxPriceIsNegativeDoubleMaxValue_ReturnsError() {
+        // Arrange (TC-S16: maxPrice == -Double.MAX_VALUE)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, 2, null, -Double.MAX_VALUE, null, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenMinRatingIsMinusZeroPointZeroOne_ReturnsError() {
+        // Arrange (TC-S17: D7 C7b=T — minRating == -0.01)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, 2, null, 100.0, -0.01, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenMinRatingIsNegativeDoubleMaxValue_ReturnsError() {
+        // Arrange (TC-S18: D7 C7b=T — minRating == -Double.MAX_VALUE)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, 2, null, 100.0, -Double.MAX_VALUE, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenMinRatingIsFivePointZeroOne_ReturnsError() {
+        // Arrange (TC-S19: D7 C7c=T — minRating == 5.01)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, 2, null, 100.0, 5.01, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenMinRatingIsDoubleMaxValue_ReturnsError() {
+        // Arrange (TC-S21: D7 C7c=T — minRating == Double.MAX_VALUE)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, 2, null, 100.0, Double.MAX_VALUE, null, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void search_WhenMinReviewsIsIntegerMinValue_ReturnsError() {
+        // Arrange (TC-S23: minReviews == Integer.MIN_VALUE)
+
+        // Act
+        PropertySearchResult result = propertyService.search(
+                "Madrid", (LocalDate) null, null, 2, null, 100.0, 4.0, Integer.MIN_VALUE, null
+        );
+
+        // Assert
+        assertTrue(result.hasError());
+        verifyNoInteractions(propertyRepository);
+    }
 }
