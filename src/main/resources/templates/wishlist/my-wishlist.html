@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout/head :: head('Mi Lista de Deseos')}">
+  <meta charset="UTF-8" />
+  <title>Mi Lista de Deseos | AlohaRent</title>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen flex flex-col justify-between">
+
+  <!-- Cabecera Global con Buscador Integrado -->
+  <div th:replace="~{fragments/layout/header :: navbar}"></div>
+
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
+    <!-- Mensajes de feedback -->
+    <div th:replace="~{fragments/components/alerts :: alert-error(${wishlistError})}"></div>
+    <div th:replace="~{fragments/components/alerts :: alert-success(${wishlistSuccess})}"></div>
+
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+      <div>
+        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">
+          Mi Lista de <span class="bg-gradient-to-r from-rose-500 to-amber-500 bg-clip-text text-transparent">Deseos</span>
+        </h1>
+        <p class="text-sm text-slate-500 mt-1">
+          Alojamientos guardados (<span class="font-bold text-slate-700" th:text="${wishlistCount != null ? wishlistCount : 0}">0</span>).
+        </p>
+      </div>
+
+      <a th:href="@{/search}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-emerald-600 hover:border-emerald-300 font-semibold text-xs shadow-sm transition-all">
+        <span>Explorar alojamientos</span>
+      </a>
+    </div>
+
+    <!-- Estado vacío -->
+    <div th:if="${wishlistItems.empty}" class="bg-white rounded-3xl p-12 text-center border border-slate-100 shadow-xl shadow-slate-200/60 max-w-xl mx-auto">
+      <div class="w-16 h-16 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center text-3xl mx-auto mb-4">
+        &#9825;
+      </div>
+      <h2 class="text-xl font-bold text-slate-900 mb-2">Aún no tienes alojamientos guardados</h2>
+      <p class="text-sm text-slate-500 mb-6">Guarda tus alojamientos favoritos desde su ficha de detalle para compararlos y reservar más tarde.</p>
+      <a th:href="@{/search}" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-700 hover:to-sky-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 transition-all">
+        <span>Descubrir Alojamientos</span>
+      </a>
+    </div>
+
+    <!-- Grid de alojamientos guardados -->
+    <div th:unless="${wishlistItems.empty}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+      <div th:each="item : ${wishlistItems}" class="bg-white rounded-3xl overflow-hidden shadow-md border border-slate-100 hover:shadow-xl transition-all flex flex-col justify-between">
+        <div>
+          <a th:href="@{'/properties/' + ${item.property.id}}" class="block relative h-48 overflow-hidden bg-slate-100">
+            <img
+              th:src="${item.property.imageUrl != null and !item.property.imageUrl.isBlank() ? item.property.imageUrl : 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80'}"
+              th:alt="${item.property.title}"
+              class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+            />
+            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm text-emerald-800 text-[11px] font-bold shadow-sm" th:text="${item.property.propertyType}">
+              Apartamento
+            </span>
+          </a>
+
+          <div class="p-6 pb-4">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <h3 class="text-lg font-bold text-slate-900 line-clamp-1" th:text="${item.property.title}">Título</h3>
+              <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 flex-shrink-0">
+                ★ <span th:text="${#numbers.formatDecimal(item.property.rating != null ? item.property.rating : 5.0, 1, 'POINT', 1, 'POINT')}">5.0</span>
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3" th:text="${item.property.city} + ' · Hasta ' + ${item.property.capacity} + ' huéspedes'">Ciudad · Capacidad</p>
+            <div class="flex items-baseline gap-1">
+              <span class="text-xl font-black text-emerald-600" th:text="${item.property.pricePerNight} + ' €'">100 €</span>
+              <span class="text-xs text-slate-400 font-semibold">/ noche</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-6 pb-6 pt-2 flex items-center gap-2 border-t border-slate-100">
+          <a th:href="@{'/properties/' + ${item.property.id}}" class="flex-1 text-center py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-colors">
+            Ver detalle
+          </a>
+
+          <form th:action="@{'/favoritos/' + ${item.property.id} + '/eliminar'}" method="POST">
+            <button type="submit" class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition-colors">
+              Quitar
+            </button>
+          </form>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Pie de Página Global -->
+  <footer th:replace="~{fragments/layout/footer :: footer}"></footer>
+
+</body>
+</html>
