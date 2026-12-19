@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -440,5 +442,93 @@ class UserServiceTest {
                 () -> userService.authenticate("laura@example.com", " MiClaveSegura1 ")
         );
         assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
+
+    @Test
+    void findByEmail_WhenCleanRegisteredEmail_ReturnsUser() {
+        // Arrange (TC-F01: caso válido limpio con email registrado)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("laura@example.com");
+
+        // Assert
+        assertTrue(result.isPresent());
+        assertEquals("Laura Gómez", result.get().getName());
+        assertEquals("laura@example.com", result.get().getEmail());
+    }
+
+    @Test
+    void findByEmail_WhenEmailHasUppercaseAndSpaces_NormalizesAndReturnsUser() {
+        // Arrange (TC-F02: normalización trim().toLowerCase())
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("  LAURA@EXAMPLE.COM  ");
+
+        // Assert
+        assertTrue(result.isPresent());
+        assertEquals("Laura Gómez", result.get().getName());
+        assertEquals("laura@example.com", result.get().getEmail());
+    }
+
+    @Test
+    void findByEmail_WhenEmailIsNull_ReturnsEmptyOptional() {
+        // Arrange (TC-F03: D1 C1a=T — cortocircuito con email == null)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail(null);
+
+        // Assert
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void findByEmail_WhenEmailIsEmpty_ReturnsEmptyOptional() {
+        // Arrange (TC-F04: D1 C1a=F, C1b=T — cadena vacía "")
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("");
+
+        // Assert
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void findByEmail_WhenEmailIsBlankSpaces_ReturnsEmptyOptional() {
+        // Arrange (TC-F05: D1 C1a=F, C1b=T — solo espacios en blanco)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("   ");
+
+        // Assert
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void findByEmail_WhenEmailNotRegistered_ReturnsEmptyOptional() {
+        // Arrange (TC-F06: D1=F, usuario no encontrado en BD)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("inexistente@example.com");
+
+        // Assert
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void findByEmail_WhenEmailHasInternalSpace_ReturnsEmptyOptional() {
+        // Arrange (TC-F07: conjetura espacio interno no recortado por trim())
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("laura @example.com");
+
+        // Assert
+        assertTrue(result.isEmpty());
     }
 }
