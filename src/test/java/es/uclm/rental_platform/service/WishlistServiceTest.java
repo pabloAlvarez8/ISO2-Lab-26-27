@@ -394,15 +394,152 @@ class WishlistServiceTest {
     }
 
     @Test
-    void isInWishlist_AndCountUserWishlist_HandleNullAndValidIds() {
-        assertFalse(wishlistService.isInWishlist(null, 10L));
-        assertFalse(wishlistService.isInWishlist(1L, null));
-        assertEquals(0L, wishlistService.countUserWishlist(null));
-
-        when(wishlistRepository.existsByUserIdAndPropertyId(1L, 10L)).thenReturn(true);
+    void countUserWishlist_WhenNullAndValidId_ReturnsExpectedCount() {
+        // Arrange
         when(wishlistRepository.countByUserId(1L)).thenReturn(3L);
 
-        assertTrue(wishlistService.isInWishlist(1L, 10L));
-        assertEquals(3L, wishlistService.countUserWishlist(1L));
+        // Act
+        long nullCount = wishlistService.countUserWishlist(null);
+        long validCount = wishlistService.countUserWishlist(1L);
+
+        // Assert
+        assertEquals(0L, nullCount);
+        assertEquals(3L, validCount);
+        verify(wishlistRepository).countByUserId(1L);
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenPresentInWishlist_ReturnsTrue() {
+        // Arrange (TC-I01: caso válido limpio — presente en wishlist)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, 10L)).thenReturn(true);
+
+        // Act
+        boolean result = wishlistService.isInWishlist(1L, 10L);
+
+        // Assert
+        assertTrue(result);
+        verify(wishlistRepository).existsByUserIdAndPropertyId(1L, 10L);
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenNotPresentInWishlist_ReturnsFalse() {
+        // Arrange (TC-I02: caso válido limpio — no presente en wishlist)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, 10L)).thenReturn(false);
+
+        // Act
+        boolean result = wishlistService.isInWishlist(1L, 10L);
+
+        // Assert
+        assertFalse(result);
+        verify(wishlistRepository).existsByUserIdAndPropertyId(1L, 10L);
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenUserIdIsNull_ReturnsFalseWithoutRepositoryCalls() {
+        // Arrange (TC-I03: D1 C1a=T — cortocircuito con userId == null)
+
+        // Act
+        boolean result = wishlistService.isInWishlist(null, 10L);
+
+        // Assert
+        assertFalse(result);
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenPropertyIdIsNull_ReturnsFalseWithoutRepositoryCalls() {
+        // Arrange (TC-I04: D1 C1a=F, C1b=T — propertyId == null)
+
+        // Act
+        boolean result = wishlistService.isInWishlist(1L, null);
+
+        // Assert
+        assertFalse(result);
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenBothIdsAreNull_ReturnsFalseWithoutRepositoryCalls() {
+        // Arrange (TC-I05: D1 ambos IDs nulos)
+
+        // Act
+        boolean result = wishlistService.isInWishlist(null, null);
+
+        // Assert
+        assertFalse(result);
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenUserIdIsZero_DelegatesAndReturnsFalse() {
+        // Arrange (TC-I06: VL ligera userId == 0L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(0L, 10L)).thenReturn(false);
+
+        // Act
+        boolean result = wishlistService.isInWishlist(0L, 10L);
+
+        // Assert
+        assertFalse(result);
+        verify(wishlistRepository).existsByUserIdAndPropertyId(0L, 10L);
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenUserIdIsNegativeOne_DelegatesAndReturnsFalse() {
+        // Arrange (TC-I07: VL ligera userId == -1L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(-1L, 10L)).thenReturn(false);
+
+        // Act
+        boolean result = wishlistService.isInWishlist(-1L, 10L);
+
+        // Assert
+        assertFalse(result);
+        verify(wishlistRepository).existsByUserIdAndPropertyId(-1L, 10L);
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenPropertyIdIsZero_DelegatesAndReturnsFalse() {
+        // Arrange (TC-I08: VL ligera propertyId == 0L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, 0L)).thenReturn(false);
+
+        // Act
+        boolean result = wishlistService.isInWishlist(1L, 0L);
+
+        // Assert
+        assertFalse(result);
+        verify(wishlistRepository).existsByUserIdAndPropertyId(1L, 0L);
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenPropertyIdIsNegativeOne_DelegatesAndReturnsFalse() {
+        // Arrange (TC-I09: VL ligera propertyId == -1L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, -1L)).thenReturn(false);
+
+        // Act
+        boolean result = wishlistService.isInWishlist(1L, -1L);
+
+        // Assert
+        assertFalse(result);
+        verify(wishlistRepository).existsByUserIdAndPropertyId(1L, -1L);
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void isInWishlist_WhenIdsDoNotExist_DelegatesAndReturnsFalse() {
+        // Arrange (TC-I10: IDs inexistentes 99L, 99L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(99L, 99L)).thenReturn(false);
+
+        // Act
+        boolean result = wishlistService.isInWishlist(99L, 99L);
+
+        // Assert
+        assertFalse(result);
+        verify(wishlistRepository).existsByUserIdAndPropertyId(99L, 99L);
+        verifyNoInteractions(userRepository, propertyRepository);
     }
 }
