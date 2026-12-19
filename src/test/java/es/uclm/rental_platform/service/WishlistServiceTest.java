@@ -64,17 +64,56 @@ class WishlistServiceTest {
 
     @Test
     void addToWishlist_WhenAlreadyExists_ThrowsIllegalStateException() {
+        // Arrange (TC-W05: duplicado en wishlist)
         when(wishlistRepository.existsByUserIdAndPropertyId(1L, 10L)).thenReturn(true);
 
-        assertThrows(IllegalStateException.class, () -> wishlistService.addToWishlist(1L, 10L));
+        // Act & Assert
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> wishlistService.addToWishlist(1L, 10L)
+        );
+        assertEquals("Este alojamiento ya está en tu lista de deseos.", exception.getMessage());
         verify(wishlistRepository, never()).save(any());
+        verifyNoInteractions(userRepository, propertyRepository);
     }
 
     @Test
-    void addToWishlist_WhenIdsNull_ThrowsIllegalArgumentException() {
-        assertThrows(IllegalArgumentException.class, () -> wishlistService.addToWishlist(null, 10L));
-        assertThrows(IllegalArgumentException.class, () -> wishlistService.addToWishlist(1L, null));
-        verifyNoInteractions(wishlistRepository);
+    void addToWishlist_WhenUserIdIsNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-W02: D1 — userId == null)
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.addToWishlist(null, 10L)
+        );
+        assertEquals("El identificador de usuario es obligatorio.", exception.getMessage());
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void addToWishlist_WhenPropertyIdIsNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-W03: D2 — propertyId == null)
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.addToWishlist(1L, null)
+        );
+        assertEquals("El identificador del alojamiento es obligatorio.", exception.getMessage());
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void addToWishlist_WhenBothIdsAreNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-W04: ambos IDs nulos, falla primero D1)
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.addToWishlist(null, null)
+        );
+        assertEquals("El identificador de usuario es obligatorio.", exception.getMessage());
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
     }
 
     @Test
@@ -87,12 +126,76 @@ class WishlistServiceTest {
     }
 
     @Test
+    void addToWishlist_WhenUserIdIsZero_ThrowsIllegalArgumentException() {
+        // Arrange (TC-W07: VL ligera userId == 0L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(0L, 10L)).thenReturn(false);
+        when(userRepository.findById(0L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.addToWishlist(0L, 10L)
+        );
+        assertEquals("Usuario no encontrado con id: 0", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void addToWishlist_WhenUserIdIsNegativeOne_ThrowsIllegalArgumentException() {
+        // Arrange (TC-W08: VL ligera userId == -1L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(-1L, 10L)).thenReturn(false);
+        when(userRepository.findById(-1L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.addToWishlist(-1L, 10L)
+        );
+        assertEquals("Usuario no encontrado con id: -1", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
     void addToWishlist_WhenPropertyNotFound_ThrowsIllegalArgumentException() {
         when(wishlistRepository.existsByUserIdAndPropertyId(1L, 99L)).thenReturn(false);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(propertyRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> wishlistService.addToWishlist(1L, 99L));
+        verify(wishlistRepository, never()).save(any());
+    }
+
+    @Test
+    void addToWishlist_WhenPropertyIdIsZero_ThrowsIllegalArgumentException() {
+        // Arrange (TC-W10: VL ligera propertyId == 0L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, 0L)).thenReturn(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(propertyRepository.findById(0L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.addToWishlist(1L, 0L)
+        );
+        assertEquals("Alojamiento no encontrado con id: 0", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+    }
+
+    @Test
+    void addToWishlist_WhenPropertyIdIsNegativeOne_ThrowsIllegalArgumentException() {
+        // Arrange (TC-W11: VL ligera propertyId == -1L)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, -1L)).thenReturn(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(propertyRepository.findById(-1L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.addToWishlist(1L, -1L)
+        );
+        assertEquals("Alojamiento no encontrado con id: -1", exception.getMessage());
         verify(wishlistRepository, never()).save(any());
     }
 
