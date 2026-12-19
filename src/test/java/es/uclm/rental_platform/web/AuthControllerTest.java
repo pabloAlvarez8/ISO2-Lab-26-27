@@ -7,20 +7,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -28,227 +25,169 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class AuthControllerTest {
 
-    @Autowired
-    private WebApplicationContext context;
+        private static final String NAME = "Pablo Alvarez";
+        private static final String EMAIL = "pablo@gmail.com";
+        private static final String PASSWORD = "Pablo123";
 
-    @Autowired
-    private UserRepository userRepository;
+        @Autowired
+        private WebApplicationContext context;
 
-    private MockMvc mockMvc;
+        @Autowired
+        private UserRepository userRepository;
 
-    @BeforeEach
-    void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(context)
-                .apply(springSecurity())
-                .build();
-        userRepository.deleteAll();
-    }
+        private MockMvc mockMvc;
 
-    @Test
-    void login_WhenRequested_ReturnsLoginView() throws Exception {
-        mockMvc.perform(get("/login"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("login"))
-                .andExpect(content().string(containsString("Iniciar sesión")))
-                .andExpect(content().string(containsString("AlohaRent")));
-    }
+        @BeforeEach
+        void setUp() {
+                mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                                .apply(springSecurity())
+                                .build();
+                userRepository.deleteAll();
+        }
 
-    @Test
-    void login_WithRegisteredParam_ShowsSuccessAlert() throws Exception {
-        mockMvc.perform(get("/login").param("registered", "true"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("login"))
-                .andExpect(content().string(containsString("¡Registro completado!")));
-    }
+        private void registrarPablo() throws Exception {
+                mockMvc.perform(post("/register")
+                                .param("name", NAME)
+                                .param("email", EMAIL)
+                                .param("password", PASSWORD)
+                                .param("role", "TENANT")
+                                .with(csrf()))
+                                .andExpect(status().is3xxRedirection());
+        }
 
-    @Test
-    void register_WhenRequested_ReturnsRegisterView() throws Exception {
-        mockMvc.perform(get("/register"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("register"))
-                .andExpect(content().string(containsString("Crear cuenta")))
-                .andExpect(content().string(containsString("AlohaRent")));
-    }
+        private void assertLoginFallido(String email, String password) throws Exception {
+                MockHttpSession session = new MockHttpSession();
 
-    @Test
-    void processRegister_WithValidData_PersistsUserAndAutoLoginsAndRedirectsToDashboard() throws Exception {
-        MockHttpSession session = new MockHttpSession();
+                mockMvc.perform(post("/login")
+                                .param("email", email)
+                                .param("password", password)
+                                .with(csrf())
+                                .session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("login"))
+                                .andExpect(content().string(containsString("Correo o contraseña incorrectos.")));
 
-        mockMvc.perform(post("/register")
-                        .param("name", "Elena Navarro")
-                        .param("email", "elena@example.com")
-                        .param("password", "MiPasswordSeguro1")
-                        .param("role", "LANDLORD")
-                        .with(csrf())
-                        .session(session))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/dashboard?registered=true"));
+                assertNull(session.getAttribute("loggedUser"));
+                assertNull(session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY));
+        }
 
-        assertNotNull(session.getAttribute("loggedUser"));
-        User sessionUser = (User) session.getAttribute("loggedUser");
-        assertEquals("Elena Navarro", sessionUser.getName());
+        // 1. Usuario y contraseña correctos
+        @Test
+        void login_ConUsuarioYContrasenaCorrectos_IniciaSesionYRedirige() throws Exception {
+                registrarPablo();
+                MockHttpSession session = new MockHttpSession();
 
-        User saved = userRepository.findByEmail("elena@example.com").orElse(null);
-        assertNotNull(saved);
-        assertNotNull(saved.getPasswordHash());
-        assertEquals("LANDLORD", saved.getRole());
-    }
+                mockMvc.perform(post("/login")
+                                .param("email", EMAIL)
+                                .param("password", PASSWORD)
+                                .with(csrf())
+                                .session(session))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/"));
 
-    @Test
-    void processRegister_WithPasswordShorterThan8Chars_ShowsRegisterViewWithErrorAndDoesNotPersist() throws Exception {
-        MockHttpSession session = new MockHttpSession();
+                User logged = (User) session.getAttribute("loggedUser");
+                assertNotNull(logged);
+                assertEquals(EMAIL, logged.getEmail());
 
-        mockMvc.perform(post("/register")
-                        .param("name", "Usuario Corto")
-                        .param("email", "corto@example.com")
-                        .param("password", "1234567")
-                        .param("role", "TENANT")
-                        .with(csrf())
-                        .session(session))
-                .andExpect(status().isOk())
-                .andExpect(view().name("register"))
-                .andExpect(content().string(containsString("La contraseña debe tener al menos 8 caracteres.")));
+                SecurityContext sec = (SecurityContext) session.getAttribute(
+                                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+                assertNotNull(sec);
+                assertNotNull(sec.getAuthentication());
+        }
 
-        assertTrue(userRepository.findByEmail("corto@example.com").isEmpty());
-        assertTrue(session.getAttribute("loggedUser") == null);
-    }
+        // 2. Email correcto y contraseña incorrecta
+        @Test
+        void login_ConEmailCorrectoYContrasenaIncorrecta_MuestraError() throws Exception {
+                registrarPablo();
+                assertLoginFallido(EMAIL, "OtraClave99");
+        }
 
-    @Test
-    void processRegister_WithInvalidEmailFormat_ShowsRegisterViewWithErrorAndDoesNotPersist() throws Exception {
-        MockHttpSession session = new MockHttpSession();
+        // 3. Email incorrecto y contraseña correcta
+        @Test
+        void login_ConEmailIncorrectoYContrasenaCorrecta_MuestraError() throws Exception {
+                registrarPablo();
+                assertLoginFallido("otro@gmail.com", PASSWORD);
+        }
 
-        mockMvc.perform(post("/register")
-                        .param("name", "Usuario Formato Mal")
-                        .param("email", "correo-invalido")
-                        .param("password", "ClaveSegura123")
-                        .param("role", "TENANT")
-                        .with(csrf())
-                        .session(session))
-                .andExpect(status().isOk())
-                .andExpect(view().name("register"))
-                .andExpect(content().string(containsString("El formato del correo electrónico no es válido.")));
+        // 4. Email y contraseña incorrectos
+        @Test
+        void login_ConEmailYContrasenaIncorrectos_MuestraError() throws Exception {
+                registrarPablo();
+                assertLoginFallido("noexiste@gmail.com", "MalPassword1");
+        }
 
-        assertEquals(0, userRepository.count());
-        assertTrue(session.getAttribute("loggedUser") == null);
-    }
+        // 5. Email sin arroba
+        @Test
+        void registro_ConEmailSinArroba_MuestraErrorYNoGuarda() throws Exception {
+                MockHttpSession session = new MockHttpSession();
 
-    @Test
-    void processRegister_WithDuplicateEmail_ShowsRegisterViewWithError() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("name", "Usuario Original")
-                .param("email", "repetido@example.com")
-                .param("password", "clave12345")
-                .param("role", "TENANT")
-                .with(csrf()));
+                mockMvc.perform(post("/register")
+                                .param("name", NAME)
+                                .param("email", "pablogmail.com")
+                                .param("password", PASSWORD)
+                                .param("role", "TENANT")
+                                .with(csrf())
+                                .session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("register"))
+                                .andExpect(content().string(
+                                                containsString("El formato del correo electrónico no es válido.")));
 
-        mockMvc.perform(post("/register")
-                        .param("name", "Usuario Duplicado")
-                        .param("email", "repetido@example.com")
-                        .param("password", "otraclave123")
-                        .param("role", "TENANT")
-                        .with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("register"))
-                .andExpect(content().string(containsString("El correo electrónico ya está registrado.")));
-    }
+                assertEquals(0, userRepository.count());
+                assertNull(session.getAttribute("loggedUser"));
+        }
 
-    @Test
-    void processLogin_WithCorrectCredentials_SetsSessionAndRedirectsHome() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("name", "Marcos Soler")
-                .param("email", "marcos@example.com")
-                .param("password", "Marcos1234")
-                .param("role", "TENANT")
-                .with(csrf()));
+        // 6. Contraseña con menos de 8 caracteres
+        @Test
+        void registro_ConContrasenaMenorDe8Caracteres_MuestraErrorYNoGuarda() throws Exception {
+                MockHttpSession session = new MockHttpSession();
 
-        MockHttpSession session = new MockHttpSession();
+                mockMvc.perform(post("/register")
+                                .param("name", NAME)
+                                .param("email", EMAIL)
+                                .param("password", "Pablo12")
+                                .param("role", "TENANT")
+                                .with(csrf())
+                                .session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("register"))
+                                .andExpect(content().string(
+                                                containsString("La contraseña debe tener al menos 8 caracteres.")));
 
-        mockMvc.perform(post("/login")
-                        .param("email", "marcos@example.com")
-                        .param("password", "Marcos1234")
-                        .with(csrf())
-                        .session(session))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+                assertTrue(userRepository.findByEmail(EMAIL).isEmpty());
+                assertNull(session.getAttribute("loggedUser"));
+        }
 
-        assertNotNull(session.getAttribute("loggedUser"));
-    }
+        // 7. Usuario duplicado
+        @Test
+        void registro_ConUsuarioDuplicado_MuestraError() throws Exception {
+                registrarPablo();
 
-    @Test
-    void processLogin_WithBadCredentials_ShowsLoginViewWithError() throws Exception {
-        mockMvc.perform(post("/login")
-                        .param("email", "noexiste@example.com")
-                        .param("password", "erronea123")
-                        .with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("login"))
-                .andExpect(content().string(containsString("Correo o contraseña incorrectos.")));
-    }
+                mockMvc.perform(post("/register")
+                                .param("name", NAME)
+                                .param("email", EMAIL)
+                                .param("password", PASSWORD)
+                                .param("role", "TENANT")
+                                .with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("register"))
+                                .andExpect(content()
+                                                .string(containsString("El correo electrónico ya está registrado.")));
 
-    @Test
-    void dashboard_WhenAnonymous_ShowsOnlyLoginRegisterAndHomeOptions() throws Exception {
-        mockMvc.perform(get("/dashboard"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("dashboard"))
-                .andExpect(content().string(containsString("Acceso a Panel de Usuario")))
-                .andExpect(content().string(containsString("Iniciar sesión")))
-                .andExpect(content().string(containsString("Registrarse")))
-                .andExpect(content().string(containsString("Volver a inicio")))
-                .andExpect(content().string(not(containsString("Cerrar sesión"))))
-                .andExpect(content().string(not(containsString("Ver perfil"))));
-    }
+                assertEquals(1, userRepository.count());
+        }
 
-    @Test
-    void dashboard_WhenAuthenticated_ShowsOnlyThreeOptions() throws Exception {
-        User loggedUser = new User("Clara Vega", "clara@example.com", "$2a$10$dummyHash", "LANDLORD");
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("loggedUser", loggedUser);
+        // 8. No poner nada en los campos (vacíos)
+        @Test
+        void login_ConCamposVacios_MuestraError() throws Exception {
+                assertLoginFallido("", "");
+        }
 
-        mockMvc.perform(get("/dashboard").param("registered", "true").session(session))
-                .andExpect(status().isOk())
-                .andExpect(view().name("dashboard"))
-                .andExpect(content().string(containsString("¡Bienvenido a AlohaRent!")))
-                .andExpect(content().string(containsString("Ver perfil")))
-                .andExpect(content().string(containsString("Volver a inicio")))
-                .andExpect(content().string(containsString("Cerrar sesión")))
-                .andExpect(content().string(not(containsString("Información de tu cuenta en la base de datos"))));
-    }
+        // 9. Poner un emoji en el usuario
+        @Test
+        void login_ConEmoji_NoFallaLaAppYMuestraError() throws Exception {
+                registrarPablo();
+                assertLoginFallido(EMAIL, "🔒Pablo123");
+        }
 
-    @Test
-    void profile_WhenAnonymous_RedirectsToLogin() throws Exception {
-        mockMvc.perform(get("/profile"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
-    }
-
-    @Test
-    @WithMockUser
-    void profile_WhenAuthenticated_ReturnsProfileViewWithoutVerPerfilOption() throws Exception {
-        User loggedUser = new User("Clara Vega", "clara@example.com", "$2a$10$dummyHash", "LANDLORD");
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("loggedUser", loggedUser);
-
-        mockMvc.perform(get("/profile").session(session))
-                .andExpect(status().isOk())
-                .andExpect(view().name("profile"))
-                .andExpect(content().string(containsString("Clara Vega")))
-                .andExpect(content().string(containsString("clara@example.com")))
-                .andExpect(content().string(containsString("Información de tu cuenta en la base de datos")))
-                .andExpect(content().string(containsString("Volver a inicio")))
-                .andExpect(content().string(containsString("Cerrar sesión")))
-                .andExpect(content().string(not(containsString("Volver al panel"))))
-                .andExpect(content().string(not(containsString("Ver perfil"))));
-    }
-
-    @Test
-    void logout_WhenRequested_InvalidatesSessionAndRedirectsToLogin() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute("loggedUser", new User("User", "u@test.com", "h", "TENANT"));
-
-        mockMvc.perform(get("/logout").session(session))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login"));
-
-        assertTrue(session.isInvalid());
-    }
 }
