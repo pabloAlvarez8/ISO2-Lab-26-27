@@ -2,6 +2,7 @@ package es.uclm.rental_platform.repository;
 
 import es.uclm.rental_platform.domain.Booking;
 import es.uclm.rental_platform.domain.BookingStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,7 +20,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
                                          @Param("checkIn") LocalDate checkIn,
                                          @Param("checkOut") LocalDate checkOut);
 
+    @EntityGraph(attributePaths = {"property", "tenant"})
     List<Booking> findByTenantIdOrderByCreatedAtDesc(Long tenantId);
 
+    @EntityGraph(attributePaths = {"property", "tenant"})
     List<Booking> findByPropertyId(Long propertyId);
 }

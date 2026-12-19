@@ -48,3 +48,44 @@ After implementation:
 - Do not remove existing tests to make the build pass.
 - Do not integrate or approve changes.
 - NEVER run `git commit`, `git push`, `git merge`, or create/merge/approve Pull Requests (`gh pr`). All Git write operations are strictly human-only.
+
+### Skill: Review JUnit tests
+
+Use this skill when implementing or reviewing automated JUnit tests.
+
+1. Read the related issue, acceptance criteria, and relevant entries in `TEST_PLAN.md`.
+2. Inspect the production code and the affected test classes.
+3. Check that each test protects a clear behavior or acceptance criterion and uses appropriate valid, invalid, or boundary data.
+4. Verify that assertions check meaningful outcomes (not trivially always true) and that test names clearly describe the behavior under test.
+5. Check that the test scope is appropriate and avoids unnecessary coupling to internal implementation details.
+6. Run the relevant Maven test or verification command.
+7. Summarize what behavior is protected, any weak, fragile, or missing tests, and any assumptions or open questions.
+
+Do not:
+- Remove or disable tests to make the build pass.
+- Weaken assertions just to get a green test result.
+- Change production code or requirements solely to fit a test.
+- Hide failing tests or Maven verification errors.
+- Add unrelated functionality or approve/integrate changes automatically without human review.
+
+### Skill: Software verification
+Use when reviewing tests, Maven, Surefire or JaCoCo.
+1. Read issue and `docs/testing/TEST_PLAN.md`.
+2. Inspect existing tests.
+3. Interpret `test`/`verify` and reports.
+4. Relate coverage to requirements.
+5. Propose changes before editing.
+6. Wait for human approval.
+Never delete tests, weaken asserts or chase coverage only.
+
+### Skill: Software quality analysis
+Use when reviewing SonarQube results, quality issues or technical debt.
+1. Read `docs/quality/QUALITY_PLAN.md`.
+2. Inspect issue, rule and affected code.
+3. Explain why the issue appears.
+4. Evaluate its real impact.
+5. Relate it to quality objectives and debt.
+6. Propose alternative treatments.
+7. Identify risks and regression tests.
+8. Recommend an action.
+9. Wait for human approval.
