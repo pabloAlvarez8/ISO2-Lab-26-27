@@ -351,4 +351,94 @@ class UserServiceTest {
         assertThrows(InvalidCredentialsException.class, () -> userService.authenticate(null, "Clave1234"));
         assertThrows(InvalidCredentialsException.class, () -> userService.authenticate("usuario@test.com", null));
     }
+
+    @Test
+    void authenticate_WhenEmailHasUppercaseAndSpaces_NormalizesAndReturnsUser() {
+        // Arrange (TC-A02: normalización trim().toLowerCase() del email)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        User authenticated = userService.authenticate("  LAURA@EXAMPLE.COM  ", "MiClaveSegura1");
+
+        // Assert
+        assertEquals("Laura Gómez", authenticated.getName());
+        assertEquals("laura@example.com", authenticated.getEmail());
+    }
+
+    @Test
+    void authenticate_WhenBothEmailAndPasswordAreNull_ThrowsInvalidCredentialsException() {
+        // Arrange (TC-A05: email == null && rawPassword == null)
+
+        // Act & Assert
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.authenticate(null, null)
+        );
+        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
+
+    @Test
+    void authenticate_WhenEmailIsEmpty_ThrowsInvalidCredentialsException() {
+        // Arrange (TC-A07: email vacío "")
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act & Assert
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.authenticate("", "MiClaveSegura1")
+        );
+        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
+
+    @Test
+    void authenticate_WhenEmailIsBlankSpaces_ThrowsInvalidCredentialsException() {
+        // Arrange (TC-A08: email solo espacios)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act & Assert
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.authenticate("   ", "MiClaveSegura1")
+        );
+        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
+
+    @Test
+    void authenticate_WhenPasswordIsEmpty_ThrowsInvalidCredentialsException() {
+        // Arrange (TC-A10: contraseña vacía "" con email existente)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act & Assert
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.authenticate("laura@example.com", "")
+        );
+        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
+
+    @Test
+    void authenticate_WhenPasswordHasDifferentCase_ThrowsInvalidCredentialsException() {
+        // Arrange (TC-A11a: contraseña sensible a mayúsculas)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act & Assert
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.authenticate("laura@example.com", "miclavesegura1")
+        );
+        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
+
+    @Test
+    void authenticate_WhenPasswordHasSurroundingSpaces_ThrowsInvalidCredentialsException() {
+        // Arrange (TC-A11b: contraseña sensible a espacios laterales)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act & Assert
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.authenticate("laura@example.com", " MiClaveSegura1 ")
+        );
+        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
 }
