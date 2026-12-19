@@ -48,3 +48,25 @@ After implementation:
 - Do not remove existing tests to make the build pass.
 - Do not integrate or approve changes.
 - NEVER run `git commit`, `git push`, `git merge`, or create/merge/approve Pull Requests (`gh pr`). All Git write operations are strictly human-only.
+
+### Skill: Software verification
+Use when reviewing tests, Maven, Surefire or JaCoCo.
+1. Read issue and `docs/testing/TEST_PLAN.md`.
+2. Inspect existing tests.
+3. Interpret `test`/`verify` and reports.
+4. Relate coverage to requirements.
+5. Propose changes before editing.
+6. Wait for human approval.
+Never delete tests, weaken asserts or chase coverage only.
+
+### Skill: Software quality analysis
+Use when reviewing SonarQube results, quality issues or technical debt.
+1. Read `docs/quality/QUALITY_PLAN.md`.
+2. Inspect issue, rule and affected code.
+3. Explain why the issue appears.
+4. Evaluate its real impact.
+5. Relate it to quality objectives and debt.
+6. Propose alternative treatments.
+7. Identify risks and regression tests.
+8. Recommend an action.
+9. Wait for human approval.

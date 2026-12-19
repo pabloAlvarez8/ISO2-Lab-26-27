@@ -8,10 +8,13 @@ import es.uclm.rental_platform.service.exception.UserAlreadyExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -131,5 +134,60 @@ class UserServiceTest {
     void authenticate_WithNullCredentials_ThrowsInvalidCredentialsException() {
         assertThrows(InvalidCredentialsException.class, () -> userService.authenticate(null, "Clave1234"));
         assertThrows(InvalidCredentialsException.class, () -> userService.authenticate("usuario@test.com", null));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void registerUser_WithNullOrBlankRole_DefaultsToTenant(String role) {
+        User registered = userService.registerUser("Lucía Pérez", "lucia@example.com", "PasswordSeguro1", role);
+
+        assertNotNull(registered.getId());
+        assertEquals("TENANT", registered.getRole());
+    }
+
+    @Test
+    void registerUser_WithLowercaseAndSpacedValidRole_NormalizesToUppercase() {
+        User registered = userService.registerUser("Sergio Martín", "sergio@example.com", "PasswordSeguro1", " landlord ");
+
+        assertNotNull(registered.getId());
+        assertEquals("LANDLORD", registered.getRole());
+    }
+
+    @Test
+    void registerUser_WithInvalidRole_ThrowsInvalidRegistrationDataException() {
+        InvalidRegistrationDataException exception = assertThrows(
+                InvalidRegistrationDataException.class,
+                () -> userService.registerUser("Usuario Admin", "admin@example.com", "PasswordSeguro1", "ADMIN")
+        );
+
+        assertEquals("Rol de usuario no válido. Solo se permiten TENANT o LANDLORD.", exception.getMessage());
+        assertTrue(userRepository.findByEmail("admin@example.com").isEmpty());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void findByEmail_WithNullOrBlankEmail_ReturnsEmpty(String email) {
+        Optional<User> result = userService.findByEmail(email);
+
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void findByEmail_WithExistingEmailWithSpacesAndUppercase_ReturnsUser() {
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        Optional<User> result = userService.findByEmail("  LAURA@EXAMPLE.COM  ");
+
+        assertTrue(result.isPresent());
+        assertEquals("laura@example.com", result.get().getEmail());
+    }
+
+    @Test
+    void findByEmail_WithNonExistentEmail_ReturnsEmpty() {
+        Optional<User> result = userService.findByEmail("noexiste@example.com");
+
+        assertTrue(result.isEmpty());
     }
 }
