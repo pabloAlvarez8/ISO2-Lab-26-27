@@ -222,13 +222,158 @@ class WishlistServiceTest {
 
     @Test
     void toggleWishlist_WhenAlreadyPresent_RemovesAndReturnsFalse() {
+        // Arrange (TC-T02: baja limpia en wishlist)
         when(wishlistRepository.existsByUserIdAndPropertyId(1L, 10L)).thenReturn(true);
 
+        // Act
         boolean added = wishlistService.toggleWishlist(1L, 10L);
 
+        // Assert
         assertFalse(added);
         verify(wishlistRepository).deleteByUserIdAndPropertyId(1L, 10L);
         verify(wishlistRepository, never()).save(any());
+        verifyNoInteractions(userRepository, propertyRepository);
+    }
+
+    @Test
+    void toggleWishlist_WhenUserIdIsNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T03: D1 — userId == null, validateIds falla antes de consultar repos)
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(null, 10L)
+        );
+        assertEquals("El identificador de usuario es obligatorio.", exception.getMessage());
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void toggleWishlist_WhenPropertyIdIsNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T04: D2 — propertyId == null, validateIds falla antes de consultar repos)
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(1L, null)
+        );
+        assertEquals("El identificador del alojamiento es obligatorio.", exception.getMessage());
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void toggleWishlist_WhenBothIdsAreNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T05: ambos IDs nulos, falla primero D1 sin consultar repos)
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(null, null)
+        );
+        assertEquals("El identificador de usuario es obligatorio.", exception.getMessage());
+        verifyNoInteractions(wishlistRepository, userRepository, propertyRepository);
+    }
+
+    @Test
+    void toggleWishlist_WhenUserNotFound_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T06: D4 — usuario inexistente en alta)
+        when(wishlistRepository.existsByUserIdAndPropertyId(99L, 10L)).thenReturn(false);
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(99L, 10L)
+        );
+        assertEquals("Usuario no encontrado con id: 99", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verify(wishlistRepository, never()).deleteByUserIdAndPropertyId(any(), any());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void toggleWishlist_WhenUserIdIsZero_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T07: VL ligera userId == 0L en alta)
+        when(wishlistRepository.existsByUserIdAndPropertyId(0L, 10L)).thenReturn(false);
+        when(userRepository.findById(0L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(0L, 10L)
+        );
+        assertEquals("Usuario no encontrado con id: 0", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verify(wishlistRepository, never()).deleteByUserIdAndPropertyId(any(), any());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void toggleWishlist_WhenUserIdIsNegativeOne_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T08: VL ligera userId == -1L en alta)
+        when(wishlistRepository.existsByUserIdAndPropertyId(-1L, 10L)).thenReturn(false);
+        when(userRepository.findById(-1L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(-1L, 10L)
+        );
+        assertEquals("Usuario no encontrado con id: -1", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verify(wishlistRepository, never()).deleteByUserIdAndPropertyId(any(), any());
+        verifyNoInteractions(propertyRepository);
+    }
+
+    @Test
+    void toggleWishlist_WhenPropertyNotFound_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T09: D5 — propiedad inexistente en alta)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, 99L)).thenReturn(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(propertyRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(1L, 99L)
+        );
+        assertEquals("Alojamiento no encontrado con id: 99", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verify(wishlistRepository, never()).deleteByUserIdAndPropertyId(any(), any());
+    }
+
+    @Test
+    void toggleWishlist_WhenPropertyIdIsZero_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T10: VL ligera propertyId == 0L en alta)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, 0L)).thenReturn(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(propertyRepository.findById(0L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(1L, 0L)
+        );
+        assertEquals("Alojamiento no encontrado con id: 0", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verify(wishlistRepository, never()).deleteByUserIdAndPropertyId(any(), any());
+    }
+
+    @Test
+    void toggleWishlist_WhenPropertyIdIsNegativeOne_ThrowsIllegalArgumentException() {
+        // Arrange (TC-T11: VL ligera propertyId == -1L en alta)
+        when(wishlistRepository.existsByUserIdAndPropertyId(1L, -1L)).thenReturn(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(propertyRepository.findById(-1L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> wishlistService.toggleWishlist(1L, -1L)
+        );
+        assertEquals("Alojamiento no encontrado con id: -1", exception.getMessage());
+        verify(wishlistRepository, never()).save(any());
+        verify(wishlistRepository, never()).deleteByUserIdAndPropertyId(any(), any());
     }
 
     @Test
