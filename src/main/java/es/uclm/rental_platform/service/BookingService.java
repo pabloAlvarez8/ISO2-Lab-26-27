@@ -92,13 +92,12 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public Booking getBookingById(Long bookingId) {
-        return bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new BookingNotFoundException("Reserva no encontrada con id: " + bookingId));
+        return findBookingOrThrow(bookingId);
     }
 
     @Transactional
     public Booking cancelBooking(Long bookingId, Long userId) {
-        Booking booking = getBookingById(bookingId);
+        Booking booking = findBookingOrThrow(bookingId);
 
         if (!booking.getTenant().getId().equals(userId)) {
             throw new UnauthorizedBookingActionException("No tienes permiso para cancelar esta reserva.");
@@ -106,5 +105,10 @@ public class BookingService {
 
         booking.setStatus(BookingStatus.CANCELLED);
         return bookingRepository.save(booking);
+    }
+
+    private Booking findBookingOrThrow(Long bookingId) {
+        return bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException("Reserva no encontrada con id: " + bookingId));
     }
 }

@@ -1,5 +1,6 @@
 package es.uclm.rental_platform.service;
 
+import es.uclm.rental_platform.domain.BookingStatus;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.repository.PropertyRepository;
 import org.springframework.stereotype.Service;
@@ -8,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true)
@@ -57,6 +59,10 @@ public class PropertyService {
 
     public List<Property> getAllProperties() {
         return propertyRepository.findAll();
+    }
+
+    public Optional<Property> findById(Long propertyId) {
+        return propertyRepository.findById(propertyId);
     }
 
     public List<Property> getAllAvailableProperties() {
@@ -145,7 +151,10 @@ public class PropertyService {
                 maxPrice,
                 normalizedMinRating,
                 normalizedMinReviews,
-                normalizedQ
+                normalizedQ,
+                checkin,
+                checkout,
+                BookingStatus.CONFIRMED
         );
 
         return PropertySearchResult.success(results);
