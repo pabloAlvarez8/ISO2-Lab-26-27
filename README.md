@@ -67,6 +67,8 @@ La documentación viva del proyecto se mantiene estructurada en:
 - `AI_USAGE.md`: Registro global de intervenciones de IA.
 - `AGENTS.md`: Instrucciones y restricciones para agentes de desarrollo.
 
+- Documentación clásica: https://docs.google.com/document/d/1FZEla-NYI_G19n3oPOwEFRM3KkQtj-83GT4KseIux7Q/edit?usp=sharing
+
 ## Plan de Gestión de Configuración (Contrato Git)
 
 1. **Rama principal protegida:** No se realiza push directo a `main`.

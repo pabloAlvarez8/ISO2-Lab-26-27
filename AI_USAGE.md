@@ -123,10 +123,43 @@ For each relevant AI-assisted task, record:
 - **Human Review & Adjustments:** Human developer reviewed and approved the implementation plan prior to modification.
 - **Verification Executed:** Executed `.\mvnw.cmd test` (67/67 tests passing) and `.\mvnw.cmd verify` (DoD required) with `BUILD SUCCESS`.
 
-### Entry 1.15 — Persistent Payment Gateway & Transaction History Vertical Slice (feat/20-pago)
-- **Date:** 2026-11-15
-- **Branch / Task:** `feat/20-pago` — Implement complete payment functionality (Issue #20) across backend JPA persistence, business validation service, web controller, and Thymeleaf views.
-- **AI Proposal Summary:** Created `Payment` JPA entity (`@Table(name = "payments")`) with `BigDecimal` amount, `PaymentMethod` and `PaymentStatus` enums, masked `paymentReference`, and optional `FetchType.LAZY` associations to `Booking` and `Property`; added `PaymentRepository` with `LEFT JOIN FETCH` ordered history queries; implemented `PaymentService` with strict validation (amount > 0, required holder, method-specific format checks for Card/Bizum/PayPal, PAN/CVV masking, and automatic `PENDING` to `CONFIRMED` booking transition); created `PaymentController` (`/pagos/nuevo`, `POST /pagos`, `GET /pagos`) and Thymeleaf views (`payment/payment-form.html`, `payment/payment-list.html`) integrated into `header.html`, `my-bookings.html`, and `property-detail.html`.
-- **Human Review & Adjustments:** Human developer reviewed and approved the layered implementation plan and structured the commit history by architectural layer.
-- **Verification Executed:** Executed `./mvnw clean verify` passing 100% (67/67 tests passing, `BUILD SUCCESS`).
+### Entry 1.15 — Search Date Overlap Filtering (fix/44-search-booking-overlap)
+- **Date:** 2026-11-30
+- **Branch / Task:** `fix/44-search-booking-overlap` — Issue #44: Exclude properties with overlapping `CONFIRMED` bookings during date-range search.
+- **AI Proposal Summary:** Proposed and implemented a JPQL `NOT EXISTS` subquery in `PropertyRepository.searchProperties` checking `Booking` intervals (`checkIn < :checkout AND checkOut > :checkin`) when both dates are provided, and updated `PropertyService.search` to pass `checkin`, `checkout`, and `BookingStatus.CONFIRMED`.
+- **Human Review & Adjustments:** Implementation plan and affected layers reviewed and approved before modifying files; verified that searches without a full date range preserve existing behavior.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (67/67 tests, `BUILD SUCCESS`).
 
+### Entry 1.16 — BookingService Transactional Self-Invocation & Booking Lazy Fetch (refactor/45-booking-transactional-lazy)
+- **Date:** 2026-11-30
+- **Branch / Task:** `refactor/45-booking-transactional-lazy` — Issue #45: Resolve Sonar `java:S6809` in `BookingService` and enforce `FetchType.LAZY` on `Booking` associations.
+- **AI Proposal Summary:** Proposed switching `Booking.property` and `Booking.tenant` to `FetchType.LAZY`, adding `@EntityGraph(attributePaths = {"property", "tenant"})` to `BookingRepository` queries to prevent `LazyInitializationException`, and extracting a private `findBookingOrThrow` helper in `BookingService` to eliminate internal `@Transactional` self-invocation.
+- **Human Review & Adjustments:** Scope and lazy-loading risk mitigation (`@EntityGraph`) reviewed and approved before applying changes.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (67/67 tests, `BUILD SUCCESS`).
+
+### Entry 1.17 — Wishlist / Favorites Vertical Slice (feat/wishlist-favorites)
+- **Date:** 2026-12-01
+- **Branch / Task:** `feat/wishlist-favorites` — Implement user wishlist/favorites vertical slice across domain, repository, service, web controller, Thymeleaf views, and tests.
+- **AI Proposal Summary:** Proposed and implemented `WishlistItem` entity (`wishlist_items` table with unique constraint `(user_id, property_id)` and `FetchType.LAZY` associations), `WishlistRepository` (`@EntityGraph`), `WishlistService` (add, remove, toggle, query, count), `WishlistController` (`/favoritos`, `/favoritos/{propertyId}/toggle`, `/favoritos/{propertyId}/eliminar`), `PropertyController` `inWishlist` attribute, Thymeleaf views (`wishlist/my-wishlist.html`, `property-detail.html`, `header.html`), and 23 new unit/slice tests (`WishlistRepositoryTest`, `WishlistServiceTest`, `WishlistControllerTest`).
+- **Human Review & Adjustments:** Team approved the 4-commit incremental delivery plan on an independent branch from `main`, kept CSRF protection and safe internal redirect validation in `WishlistController`, and added `mock-maker-subclass` in `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` for JDK 25 compatibility.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (90/90 tests, `BUILD SUCCESS`).
+
+---
+
+## Milestone 2 - Testing & Verification (Hito 2 - Pruebas y verificación)
+
+### Entry 2.1 — JaCoCo Setup, Property/Review/Search Test Suites & TEST_PLAN (test/property-review-jacoco)
+- **Date:** 2026-12-01
+- **Branch / Task:** `test/property-review-jacoco` — Configure JaCoCo (`0.8.14`), implement unit/slice tests for Property, Review, and Search (`PropertyRepositoryTest`, `ReviewRepositoryTest`, `PropertyServiceTest`, `ReviewServiceTest`, `PropertyControllerTest`, and `HomeControllerTest` search cases), document `docs/testing/TEST_PLAN.md`, and add S7 verification skill to `AGENTS.md`.
+- **AI Proposal Summary:** Proposed incremental 5-step plan adding `jacoco-maven-plugin`, 48 new JUnit 5/Mockito/MockMvc/DataJpaTest tests across repository/service/web layers, `TEST_PLAN.md` with measured coverage, and the S7 verification skill in `AGENTS.md`.
+- **Human Review & Adjustments:** Team approved the incremental plan and structured the work across 5 separated commits; added `mock-maker-subclass` in `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` to resolve ByteBuddy self-attach failure on JDK 25 with accented Windows user path, and updated JaCoCo from `0.8.12` to `0.8.14` for JDK 25 classfile compatibility.
+- **Verification Executed:** `.\mvnw.cmd clean verify` passing 100% (115/115 tests, `BUILD SUCCESS`, 83.3% instruction coverage and 64.1% branch coverage in JaCoCo).
+
+### Entry 2.2 — Hito 2 Formal Closure: Deliberate Defect Evidence, AI-02 Sheet & TEST_PLAN Update (docs/hito2-cierre-verificacion)
+- **Date & Milestone:** `2026-12-15` | `Hito 2`
+- **Branch / Task:** `main` (`b02dee1`, pendiente de rama/PR de documentación) — Execute S6 deliberate defect cycle (`verde → rojo → verde`), create `docs/ai/AI-02-hito-pruebas-verificacion.md`, and update `docs/testing/TEST_PLAN.md` to v0.3 with full 138-test metrics.
+- **AI Agent / Model Used:** Antigravity (aplicando `### Skill: Software verification`).
+- **AI Proposal Summary:** Proposed executing the deliberate defect cycle on `PropertyService.java` line 113 (`!checkout.isAfter(checkin)` → `checkout.isBefore(checkin)`) verified by `PropertyServiceTest#search_WhenCheckOutNotAfterCheckIn_ReturnsError`, creating `docs/ai/AI-02-hito-pruebas-verificacion.md` with Surefire/JaCoCo interpretation, and updating `docs/testing/TEST_PLAN.md` to v0.3 including `Wishlist` (23 tests) and the latest JaCoCo measurements.
+- **Human Review & Adjustments:** Human developer reviewed and approved the implementation plan before any file modifications; verified that `PropertyService.java` was restored identically (`git diff -- src/` empty), no tests were added/weakened/deleted, and Git write operations remain strictly manual.
+- **Verification Executed:** `.\mvnw.cmd test -Dtest=PropertyServiceTest#search_WhenCheckOutNotAfterCheckIn_ReturnsError` (`verde → rojo [AssertionFailedError at line 130] → verde`) and `.\mvnw.cmd clean verify` passing 100% (`138/138` tests across 17 classes, `BUILD SUCCESS`, JaCoCo `82.8%` instructions / `63.6%` branches / `83.3%` lines).
+- **Evidence Sheet:** `docs/ai/AI-02-hito-pruebas-verificacion.md`

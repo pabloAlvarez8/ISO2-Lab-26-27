@@ -3,9 +3,9 @@ package es.uclm.rental_platform.web;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.domain.Review;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.service.PropertyService;
 import es.uclm.rental_platform.service.ReviewService;
+import es.uclm.rental_platform.service.WishlistService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,15 +22,15 @@ import java.util.List;
 public class PropertyController {
 
     private final PropertyService propertyService;
-    private final PropertyRepository propertyRepository;
     private final ReviewService reviewService;
+    private final WishlistService wishlistService;
 
     public PropertyController(PropertyService propertyService,
-                              PropertyRepository propertyRepository,
-                              ReviewService reviewService) {
+                              ReviewService reviewService,
+                              WishlistService wishlistService) {
         this.propertyService = propertyService;
-        this.propertyRepository = propertyRepository;
         this.reviewService = reviewService;
+        this.wishlistService = wishlistService;
     }
 
     @GetMapping("/inmuebles/alta")
@@ -50,7 +50,13 @@ public class PropertyController {
             String destination, 
             int capacity, 
             @RequestParam(required = false, defaultValue = "false") boolean directBooking,
+            HttpSession session,
             RedirectAttributes redirectAttributes) {
+
+        User loggedUser = (User) session.getAttribute("loggedUser");
+        if (loggedUser == null || !"LANDLORD".equals(loggedUser.getRole())) {
+            return "redirect:/login";
+        }
         
         try {
             Property newProperty = new Property(address, pricePerNight, type, destination, capacity, directBooking);
@@ -69,7 +75,7 @@ public class PropertyController {
             Model model,
             RedirectAttributes redirectAttributes) {
 
-        Property property = propertyRepository.findById(propertyId).orElse(null);
+        Property property = propertyService.findById(propertyId).orElse(null);
         if (property == null) {
             redirectAttributes.addFlashAttribute("error", "El alojamiento seleccionado no existe.");
             return "redirect:/";
@@ -77,10 +83,13 @@ public class PropertyController {
 
         List<Review> reviews = reviewService.getReviewsByProperty(propertyId);
         long reviewCount = reviewService.countReviewsByProperty(propertyId);
+        User loggedUser = (User) session.getAttribute("loggedUser");
+        boolean inWishlist = loggedUser != null && wishlistService.isInWishlist(loggedUser.getId(), propertyId);
 
         model.addAttribute("property", property);
         model.addAttribute("reviews", reviews);
         model.addAttribute("reviewCount", reviewCount);
+        model.addAttribute("inWishlist", inWishlist);
         model.addAttribute("defaultCheckIn", LocalDate.now().plusDays(1));
         model.addAttribute("defaultCheckOut", LocalDate.now().plusDays(4));
         model.addAttribute("defaultGuests", 2);
