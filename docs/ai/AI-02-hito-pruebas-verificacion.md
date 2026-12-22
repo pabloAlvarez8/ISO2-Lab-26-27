@@ -13,10 +13,10 @@
 - **Equipo / empresa:** AlohaRent
 - **Integrantes:**
   - Pablo Álvarez Peinado
-  - Daira Lucia Garcia Mendez
+  - Daira Lucía García Méndez
   - Adrián Rafael de la Cruz de la Rosa
   - Alberto López Alcázar
-  - Daniel Fernandez Palacios
+  - Daniel Fernández Palacios
 - **Repositorio:** `pabloAlvarez8/ISO2-Lab-26-27`
 - **Issues / historias relacionadas:** `#19`, `#22`, `#23`, `#44` (y cobertura integrada de `#17`, `#31`, `#45` y `Wishlist`)
 - **Rama / commit verificado:** `main` (`b02dee1`)
