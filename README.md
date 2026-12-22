@@ -19,7 +19,7 @@ Desarrollar una plataforma web para la gestión de alquiler de viviendas siguien
 
 ## Estado
 
-Cierre de documentación, pruebas automatizadas y aseguramiento de calidad. Con fichas de evidencia completadas para el **Hito 1 (Desarrollo funcional)**, el **Hito 2 (Pruebas y verificación automatizada)** y el **Hito 3 (Mantenimiento de la calidad)** (`AI-01`, `AI-02` y `AI-03`), **342 tests automatizados** en **20 clases** (`BUILD SUCCESS`), **89,0 % de cobertura de instrucciones** (`79,8 %` ramas, `88,5 %` líneas sobre `35` clases en JaCoCo) y **Quality Gate `OK`** en SonarQube (`0` incidencias en código nuevo, `96,6 %` cobertura en código nuevo, `0` bugs, `0` vulnerabilidades).
+Cierre de documentación, retrospectiva S10, pruebas automatizadas y aseguramiento de calidad. Con fichas de evidencia completadas para el **Hito 1 (Desarrollo funcional)**, el **Hito 2 (Pruebas y verificación automatizada)** y el **Hito 3 (Mantenimiento de la calidad)** (`AI-01`, `AI-02` y `AI-03`), **345/345 tests automatizados** en **20 clases** (`BUILD SUCCESS`), **89,8 % de cobertura de instrucciones** (`80,4 %` ramas, `89,2 %` líneas, `86,4 %` métodos sobre `35/35` clases en JaCoCo) y **Quality Gate `OK`** en SonarQube (**`0 BLOCKER / 0 CRITICAL`**, `0` bugs, `0` vulnerabilidades, `0` Security Hotspots, `50` code smells `MAJOR`/`MINOR`, `0` incidencias en código nuevo y `93,5 %` cobertura en código nuevo).
 
 ## Funcionalidades principales
 
@@ -100,7 +100,8 @@ Tras ejecutar `./mvnw clean verify` (o `.\mvnw.cmd clean verify`):
 - [`docs/diagrams/`](docs/diagrams/README.md): Modelos de casos de uso y diagrama del modelo de dominio.
 - [`docs/risks/`](docs/risks/README.md): Riesgos identificados y mitigaciones.
 - [`docs/testing/TEST_PLAN.md`](docs/testing/TEST_PLAN.md): Plan de pruebas, casos límite, defecto deliberado y cobertura JaCoCo.
-- [`docs/quality/QUALITY_PLAN.md`](docs/quality/QUALITY_PLAN.md): Plan de calidad, deuda técnica y línea base de SonarQube.
+- [`docs/quality/QUALITY_PLAN.md`](docs/quality/QUALITY_PLAN.md): Plan de calidad, deuda técnica y evolución en SonarQube (`0 BLOCKER / 0 CRITICAL`).
+- [`docs/retrospective/README.md`](docs/retrospective/README.md): Retrospectiva del equipo (S10): Mantener/Mejorar/Evitar y análisis en 4 dimensiones (Producto, Proceso, IA y Equipo).
 - [`docs/ai/AI-01-hito-funcional.md`](docs/ai/AI-01-hito-funcional.md): Ficha de evidencias del Hito 1 (Desarrollo funcional).
 - [`docs/ai/AI-02-hito-pruebas-verificacion.md`](docs/ai/AI-02-hito-pruebas-verificacion.md): Ficha de evidencias del Hito 2 (Pruebas y verificación automatizada).
 - [`docs/ai/AI-03-hito-mantenimiento-calidad.md`](docs/ai/AI-03-hito-mantenimiento-calidad.md): Ficha de evidencias del Hito 3 (Mantenimiento de la calidad).
