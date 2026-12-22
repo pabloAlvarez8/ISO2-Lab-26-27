@@ -15,6 +15,8 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class PropertyService {
 
+    private static final double MAX_RATING = 5.0;
+
     private final PropertyRepository propertyRepository;
 
     public PropertyService(PropertyRepository propertyRepository) {
@@ -23,6 +25,12 @@ public class PropertyService {
 
     @Transactional
     public Property registerProperty(Property property) {
+        validatePropertyForRegistration(property);
+        synchronizeSearchAttributes(property);
+        return propertyRepository.save(property);
+    }
+
+    private void validatePropertyForRegistration(Property property) {
         if (property == null) {
             throw new IllegalArgumentException("El inmueble no puede ser nulo");
         }
@@ -38,23 +46,26 @@ public class PropertyService {
         if (property.getCapacity() <= 0) {
             throw new IllegalArgumentException("La capacidad debe ser mayor que 0");
         }
+    }
 
+    private void synchronizeSearchAttributes(Property property) {
         // Sincronización defensiva de atributos para búsqueda
-        if (property.getTitle() == null && property.getAddress() != null) {
+        if (shouldCopy(property.getTitle(), property.getAddress())) {
             property.setTitle(property.getAddress());
         }
-        if (property.getCity() == null && property.getDestination() != null) {
+        if (shouldCopy(property.getCity(), property.getDestination())) {
             property.setCity(property.getDestination());
         }
-        if (property.getPropertyType() == null && property.getType() != null) {
+        if (shouldCopy(property.getPropertyType(), property.getType())) {
             property.setPropertyType(property.getType());
         }
         if (property.getAvailable() == null) {
             property.setAvailable(true);
         }
+    }
 
-        // 3. Persistir en la base de datos
-        return propertyRepository.save(property);
+    private boolean shouldCopy(String target, String source) {
+        return target == null && source != null;
     }
 
     public List<Property> getAllProperties() {
@@ -105,36 +116,9 @@ public class PropertyService {
             Integer minReviews,
             String q
     ) {
-        // Validación de fechas (opcionales)
-        if (checkin != null && checkout != null) {
-            if (checkin.isBefore(LocalDate.now())) {
-                return PropertySearchResult.error("La fecha de llegada no puede ser anterior a hoy.");
-            }
-            if (!checkout.isAfter(checkin)) {
-                return PropertySearchResult.error("La fecha de salida debe ser posterior a la fecha de llegada.");
-            }
-        } else if (checkin != null && checkin.isBefore(LocalDate.now())) {
-            return PropertySearchResult.error("La fecha de llegada no puede ser anterior a hoy.");
-        }
-
-        // Validación de huéspedes
-        if (guests != null && guests < 1) {
-            return PropertySearchResult.error("El número de viajeros debe ser al menos 1.");
-        }
-
-        // Validación de precio
-        if (maxPrice != null && maxPrice < 0) {
-            return PropertySearchResult.error("El precio máximo no puede ser negativo.");
-        }
-
-        // Validación de valoración
-        if (minRating != null && (minRating < 0.0 || minRating > 5.0)) {
-            return PropertySearchResult.error("La valoración debe estar comprendida entre 0 y 5 estrellas.");
-        }
-
-        // Validación de número de reseñas
-        if (minReviews != null && minReviews < 0) {
-            return PropertySearchResult.error("El número de reseñas no puede ser negativo.");
+        String validationError = validateSearchFilters(checkin, checkout, guests, maxPrice, minRating, minReviews);
+        if (validationError != null) {
+            return PropertySearchResult.error(validationError);
         }
 
         // Normalización de cadenas de texto y valores numéricos
@@ -158,6 +142,52 @@ public class PropertyService {
         );
 
         return PropertySearchResult.success(results);
+    }
+
+    private String validateSearchFilters(
+            LocalDate checkin,
+            LocalDate checkout,
+            Integer guests,
+            Double maxPrice,
+            Double minRating,
+            Integer minReviews
+    ) {
+        String dateError = validateDates(checkin, checkout);
+        if (dateError != null) {
+            return dateError;
+        }
+        return validateNumericFilters(guests, maxPrice, minRating, minReviews);
+    }
+
+    private String validateDates(LocalDate checkin, LocalDate checkout) {
+        if (checkin != null && checkin.isBefore(LocalDate.now())) {
+            return "La fecha de llegada no puede ser anterior a hoy.";
+        }
+        if (checkin != null && checkout != null && !checkout.isAfter(checkin)) {
+            return "La fecha de salida debe ser posterior a la fecha de llegada.";
+        }
+        return null;
+    }
+
+    private String validateNumericFilters(
+            Integer guests,
+            Double maxPrice,
+            Double minRating,
+            Integer minReviews
+    ) {
+        String error;
+        if (guests != null && guests < 1) {
+            error = "El número de viajeros debe ser al menos 1.";
+        } else if (maxPrice != null && maxPrice < 0) {
+            error = "El precio máximo no puede ser negativo.";
+        } else if (minRating != null && (minRating < 0.0 || minRating > MAX_RATING)) {
+            error = "La valoración debe estar comprendida entre 0 y 5 estrellas.";
+        } else if (minReviews != null && minReviews < 0) {
+            error = "El número de reseñas no puede ser negativo.";
+        } else {
+            error = null;
+        }
+        return error;
     }
 
     public PropertySearchResult search(

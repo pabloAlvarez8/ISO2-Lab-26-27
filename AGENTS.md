@@ -7,7 +7,7 @@
 - Do not explain step-by-step unless the user explicitly asks for details.
 
 ## Tech Stack & Commands
-- Stack: Java 21, Spring Boot 4.1.1, Spring MVC, Thymeleaf, Spring Data JPA, JUnit 5.
+- Stack: Java 21, Spring Boot 3.3.4, Spring MVC, Thymeleaf, Spring Data JPA, Spring Security, H2, JUnit 5.
 - Always check `pom.xml` and `application.properties` before proposing config fixes.
 - Always use Maven Wrapper (never global `mvn`):
   - Clean/Compile: `./mvnw clean test-compile`

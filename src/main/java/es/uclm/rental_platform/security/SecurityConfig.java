@@ -15,22 +15,24 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    private static final String LOGIN_URL = "/login";
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/search", "/login", "/register", "/dashboard", "/css/**", "/js/**", "/images/**", "/favicon.ico", "/h2-console/**").permitAll()
+                .requestMatchers("/", "/search", LOGIN_URL, "/register", "/dashboard", "/css/**", "/js/**", "/images/**", "/favicon.ico", "/h2-console/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/properties/{id:[0-9]+}").permitAll()
                 .requestMatchers(HttpMethod.POST, "/properties/{id:[0-9]+}/reviews").permitAll()
                 .requestMatchers("/profile").authenticated()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/login"))
+                .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint(LOGIN_URL))
             )
             .logout(logout -> logout
                 .logoutRequestMatcher(new AntPathRequestMatcher("/logout", "GET"))
-                .logoutSuccessUrl("/login")
+                .logoutSuccessUrl(LOGIN_URL)
                 .invalidateHttpSession(true)
                 .clearAuthentication(true)
                 .permitAll()

@@ -1,12 +1,12 @@
 # Base Técnica y Configuración
 
-Este documento detalla la base técnica del proyecto, las herramientas de construcción y la justificación de las dependencias utilizadas.
+Este documento detalla la base técnica del proyecto **AlohaRent** (`es.uclm.rental_platform`), las herramientas de construcción y la justificación de las dependencias y plugins configurados en `pom.xml`.
 
 ## Entorno de Construcción y Ejecución
 
 - **Lenguaje:** Java 21
 - **Herramienta de compilación:** Maven (a través de Maven Wrapper `mvnw` / `mvnw.cmd`)
-- **Framework principal:** Spring Boot 4.1.1 (o versión base configurada en `pom.xml`)
+- **Framework principal:** Spring Boot `3.3.4`
 
 ### Comandos de Construcción y Verificación
 
@@ -28,20 +28,20 @@ Para garantizar que el proyecto es reproducible y verificable en cualquier entor
   ./mvnw test
   ```
 
-- **Construir el paquete ejecutable:**
+- **Verificación completa e informes (Surefire + JaCoCo):**
   ```bash
   # Windows PowerShell
-  .\mvnw.cmd package
+  .\mvnw.cmd clean verify
   # Linux / macOS
-  ./mvnw package
+  ./mvnw clean verify
   ```
 
-- **Verificación completa (ciclo estándar):**
+- **Análisis estático en SonarQube (requiere variable de entorno `SONAR_TOKEN`):**
   ```bash
   # Windows PowerShell
-  .\mvnw.cmd verify
+  .\mvnw.cmd clean verify sonar:sonar
   # Linux / macOS
-  ./mvnw verify
+  ./mvnw clean verify sonar:sonar
   ```
 
 - **Arrancar la aplicación localmente:**
@@ -51,19 +51,28 @@ Para garantizar que el proyecto es reproducible y verificable en cualquier entor
   # Linux / macOS
   ./mvnw spring-boot:run
   ```
-  La aplicación responde en: `http://localhost:8080/`
+  - Aplicación web: `http://localhost:8080/`
+  - Consola H2: `http://localhost:8080/h2-console` (`jdbc:h2:mem:rentaldb`, usuario `sa`, contraseña vacía)
 
 ---
 
-## Justificación de Dependencias Base
+## Justificación de Dependencias y Plugins (`pom.xml`)
 
-Cada dependencia incluida en `pom.xml` responde a una necesidad del proyecto para evitar la acumulación de dependencias no utilizadas (deuda técnica):
+Cada dependencia y plugin incluido en `pom.xml` responde a una necesidad real del proyecto:
 
-1. **`spring-boot-starter-webmvc`**:
-   - *Propósito:* Proporciona la infraestructura básica para el desarrollo web mediante el patrón Modelo-Vista-Controlador (Spring MVC). Maneja el ciclo de vida de peticiones HTTP, mapeo de rutas (`@GetMapping`, `@PostMapping`), controladores y servidor embebido Tomcat.
+1. **`spring-boot-starter-web`**:
+   - *Propósito:* Proporciona la infraestructura web basada en Spring MVC (`@Controller`, `@GetMapping`, `@PostMapping`) y el servidor embebido Tomcat para atender las peticiones HTTP.
 2. **`spring-boot-starter-thymeleaf`**:
-   - *Propósito:* Motor de plantillas HTML del lado del servidor. Permite renderizar vistas de usuario con datos del modelo de manera declarativa y estructurada.
-3. **`spring-boot-starter-webmvc-test`**:
-   - *Propósito:* Soporte de pruebas unitarias y de integración para controladores y peticiones web de Spring MVC.
-4. **`spring-boot-starter-thymeleaf-test`**:
-   - *Propósito:* Utilidades para verificar y probar el renderizado de vistas Thymeleaf.
+   - *Propósito:* Motor de plantillas HTML renderizadas en servidor (`src/main/resources/templates/`) que integra vistas y fragmentos reutilizables con el modelo de Spring MVC y protección CSRF automática en formularios.
+3. **`spring-boot-starter-data-jpa` (`jpa`)**:
+   - *Propósito:* Abstrae la capa de persistencia mediante JPA/Hibernate y repositorios Spring Data (`JpaRepository`), permitiendo consultas JPQL tipadas, transacciones declarativas (`@Transactional`) y portabilidad frente al motor de base de datos (ADR-002).
+4. **`com.h2database:h2` (`h2`, ámbito `runtime`)**:
+   - *Propósito:* Base de datos relacional embebida en memoria (`jdbc:h2:mem:rentaldb`) que ofrece arranque inmediato sin infraestructura externa, consola web de inspección (`/h2-console`) y aislamiento completo durante los tests (`create-drop`).
+5. **`spring-boot-starter-security` (`security`)**:
+   - *Propósito:* Protege las rutas privadas de la aplicación, habilita protección CSRF activa en formularios `POST`, gestiona el cierre de sesión y provee `BCryptPasswordEncoder` para almacenar contraseñas cifradas de forma segura.
+6. **`spring-boot-starter-test` y `spring-security-test` (ámbito `test`)**:
+   - *Propósito:* Integran JUnit 5, Mockito, MockMvc y utilidades de seguridad (`@WithMockUser`, `.with(csrf())`) para probar de forma aislada repositorios (`@DataJpaTest`), servicios y controladores (`@WebMvcTest` / `@SpringBootTest`).
+7. **`jacoco-maven-plugin` (`0.8.14`, `jacoco`)**:
+   - *Propósito:* Instrumenta la ejecución de los tests (`prepare-agent`) y genera automáticamente informes de cobertura de instrucciones, ramas y líneas en la fase `verify` (`target/site/jacoco/index.html` y `jacoco.xml`), con soporte para classfiles de JDK 21–25.
+8. **`sonar-maven-plugin` (`4.0.0.4121`, `sonar`)**:
+   - *Propósito:* Ejecuta el análisis estático de calidad contra el servidor SonarQube (`AlohaRent`), evaluando fiabilidad, seguridad, mantenibilidad, duplicaciones e importando la cobertura generada por JaCoCo (`jacoco.xml`).

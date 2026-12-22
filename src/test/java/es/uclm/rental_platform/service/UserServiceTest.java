@@ -8,10 +8,16 @@ import es.uclm.rental_platform.service.exception.UserAlreadyExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -96,6 +102,225 @@ class UserServiceTest {
     }
 
     @Test
+    void registerUser_WhenCleanTenantWithNineCharPassword_SavesUserWithHashedPassword() {
+        // Arrange (TC-U02b: caso limpio TENANT con contraseña de longitud 9)
+        String name = "Lucía Martín";
+        String email = "lucia.martin@example.com";
+        String rawPassword = "Clave1234";
+        String role = "TENANT";
+
+        // Act
+        User registered = userService.registerUser(name, email, rawPassword, role);
+
+        // Assert
+        assertNotNull(registered.getId());
+        assertEquals("Lucía Martín", registered.getName());
+        assertEquals("lucia.martin@example.com", registered.getEmail());
+        assertEquals("TENANT", registered.getRole());
+        assertNotEquals(rawPassword, registered.getPasswordHash());
+        assertTrue(registered.getPasswordHash().startsWith("$2a$") || registered.getPasswordHash().startsWith("$2b$"));
+    }
+
+    @Test
+    void registerUser_WhenRoleNullMinEmailAndNineCharPassword_AssignsDefaultTenant() {
+        // Arrange (TC-U03: D7 C7a=T role == null, name len 1, email mínimo TLD 2, password len 9)
+        String name = "A";
+        String email = "a@b.es";
+        String rawPassword = "123456789";
+
+        // Act
+        User registered = userService.registerUser(name, email, rawPassword, null);
+
+        // Assert
+        assertNotNull(registered.getId());
+        assertEquals("A", registered.getName());
+        assertEquals("a@b.es", registered.getEmail());
+        assertEquals("TENANT", registered.getRole());
+        assertNotEquals(rawPassword, registered.getPasswordHash());
+    }
+
+    @Test
+    void registerUser_WhenRoleBlankAndPaddedUppercaseEmailAndName_NormalizesAndAssignsTenant() {
+        // Arrange (TC-U04: D7 C7a=F, C7b=T role blancos, normalización de name y email)
+        String name = "  Sofía Pérez  ";
+        String email = "  Sofia.Perez+1_a-b@Sub-Mail.COM  ";
+        String rawPassword = "Password9";
+
+        // Act
+        User registered = userService.registerUser(name, email, rawPassword, "   ");
+
+        // Assert
+        assertNotNull(registered.getId());
+        assertEquals("Sofía Pérez", registered.getName());
+        assertEquals("sofia.perez+1_a-b@sub-mail.com", registered.getEmail());
+        assertEquals("TENANT", registered.getRole());
+        assertNotEquals(rawPassword, registered.getPasswordHash());
+    }
+
+    @Test
+    void registerUser_WhenRoleEmptyAndPasswordHasSurroundingSpacesLength8_AssignsTenantAndSaves() {
+        // Arrange (TC-U05: D7 C7b=T role "", contraseña de 8 chars con espacios laterales)
+        String rawPassword = " 123456 ";
+
+        // Act
+        User registered = userService.registerUser("Diego", "diego@example.org", rawPassword, "");
+
+        // Assert
+        assertNotNull(registered.getId());
+        assertEquals("Diego", registered.getName());
+        assertEquals("diego@example.org", registered.getEmail());
+        assertEquals("TENANT", registered.getRole());
+        assertNotEquals(rawPassword, registered.getPasswordHash());
+    }
+
+    @Test
+    void registerUser_WhenRoleLandlordLowercaseWithSpaces_NormalizesToLandlord() {
+        // Arrange (TC-U06a: normalización de rol LANDLORD en minúsculas con espacios)
+        String role = "  landlord  ";
+
+        // Act
+        User registered = userService.registerUser("Elena Castro", "elena@example.com", "ClaveSegura9", role);
+
+        // Assert
+        assertNotNull(registered.getId());
+        assertEquals("LANDLORD", registered.getRole());
+    }
+
+    @Test
+    void registerUser_WhenRoleTenantLowercaseWithSpaces_NormalizesToTenant() {
+        // Arrange (TC-U06b: normalización de rol TENANT en minúsculas con espacios)
+        String role = " tenant ";
+
+        // Act
+        User registered = userService.registerUser("Raúl Vega", "raul@example.com", "ClaveSegura9", role);
+
+        // Assert
+        assertNotNull(registered.getId());
+        assertEquals("TENANT", registered.getRole());
+    }
+
+    @Test
+    void registerUser_WhenNameIsNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-U07: D1 C1a=T — name == null)
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.registerUser(null, "correo@test.com", "PasswordSeguro1", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenNameIsBlankSpaces_ThrowsIllegalArgumentException() {
+        // Arrange (TC-U09: D1 C1a=F, C1b=T — name solo espacios)
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.registerUser("   ", "correo@test.com", "PasswordSeguro1", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenEmailIsNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-U10: D2 C2a=T — email == null)
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.registerUser("Nombre", null, "PasswordSeguro1", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenEmailIsBlankSpaces_ThrowsIllegalArgumentException() {
+        // Arrange (TC-U12: D2 C2a=F, C2b=T — email solo espacios)
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.registerUser("Nombre", "   ", "PasswordSeguro1", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenEmailHasDoubleAt_ThrowsInvalidRegistrationDataException() {
+        // Arrange (TC-U14a: regex email inválido con doble @)
+
+        // Act & Assert
+        assertThrows(InvalidRegistrationDataException.class,
+                () -> userService.registerUser("Usuario Test", "a@@b.com", "PasswordSeguro1", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenEmailHasForbiddenChar_ThrowsInvalidRegistrationDataException() {
+        // Arrange (TC-U14b: regex email inválido con carácter no permitido '$')
+
+        // Act & Assert
+        assertThrows(InvalidRegistrationDataException.class,
+                () -> userService.registerUser("Usuario Test", "user$1@example.com", "PasswordSeguro1", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenEmailHasNumericTld_ThrowsInvalidRegistrationDataException() {
+        // Arrange (TC-U14c: regex email inválido con TLD numérico)
+
+        // Act & Assert
+        assertThrows(InvalidRegistrationDataException.class,
+                () -> userService.registerUser("Usuario Test", "user@example.12", "PasswordSeguro1", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenPasswordIsNull_ThrowsIllegalArgumentException() {
+        // Arrange (TC-U15: D4 C4a=T — rawPassword == null)
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.registerUser("Nombre", "correo@test.com", null, "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenPasswordIsEightSpaces_ThrowsIllegalArgumentException() {
+        // Arrange (TC-U17: D4 C4a=F, C4b=T — 8 espacios en blanco)
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.registerUser("Nombre", "correo@test.com", "        ", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenPasswordLengthIsOne_ThrowsInvalidRegistrationDataException() {
+        // Arrange (TC-U19: D5 — longitud mínima no blanca 1 < 8)
+
+        // Act & Assert
+        assertThrows(InvalidRegistrationDataException.class,
+                () -> userService.registerUser("Nombre", "correo@test.com", "a", "TENANT"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenEmailAlreadyExistsIgnoringCaseAndSpaces_ThrowsUserAlreadyExistsException() {
+        // Arrange (TC-U21: duplicado variando mayúsculas y espacios)
+        userService.registerUser("Ana Torres", "ana@example.com", "Password123", "TENANT");
+
+        // Act & Assert
+        assertThrows(UserAlreadyExistsException.class,
+                () -> userService.registerUser("Ana Duplicada", "  ANA@EXAMPLE.COM  ", "OtraClaveSegura", "TENANT"));
+        assertEquals(1, userRepository.count());
+    }
+
+    @Test
+    void registerUser_WhenRoleIsInvalid_ThrowsInvalidRegistrationDataException() {
+        // Arrange (TC-U22: D8 C8a=T, C8b=T — rol distinto de TENANT y LANDLORD)
+
+        // Act & Assert
+        assertThrows(InvalidRegistrationDataException.class,
+                () -> userService.registerUser("Admin Test", "admin@example.com", "PasswordSeguro1", "ADMIN"));
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
     void authenticate_WithValidCredentials_ReturnsAuthenticatedUser() {
         userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
 
@@ -105,13 +330,25 @@ class UserServiceTest {
         assertEquals("Laura Gómez", authenticated.getName());
     }
 
-    @Test
-    void authenticate_WithInvalidPassword_ThrowsInvalidCredentialsException() {
+    private static Stream<Arguments> invalidCredentialsForRegisteredUser() {
+        return Stream.of(
+                Arguments.of("laura@example.com", "ClaveErronea123"),
+                Arguments.of("", "MiClaveSegura1"),                 // TC-A07: email vacío ""
+                Arguments.of("   ", "MiClaveSegura1"),              // TC-A08: email solo espacios
+                Arguments.of("laura@example.com", ""),              // TC-A10: contraseña vacía "" con email existente
+                Arguments.of("laura@example.com", "miclavesegura1"),// TC-A11a: contraseña sensible a mayúsculas
+                Arguments.of("laura@example.com", " MiClaveSegura1 ") // TC-A11b: contraseña sensible a espacios laterales
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidCredentialsForRegisteredUser")
+    void authenticate_WithInvalidCredentialsForRegisteredUser_ThrowsInvalidCredentialsException(String email, String rawPassword) {
         userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
 
         InvalidCredentialsException exception = assertThrows(
                 InvalidCredentialsException.class,
-                () -> userService.authenticate("laura@example.com", "ClaveErronea123")
+                () -> userService.authenticate(email, rawPassword)
         );
 
         assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
@@ -131,5 +368,72 @@ class UserServiceTest {
     void authenticate_WithNullCredentials_ThrowsInvalidCredentialsException() {
         assertThrows(InvalidCredentialsException.class, () -> userService.authenticate(null, "Clave1234"));
         assertThrows(InvalidCredentialsException.class, () -> userService.authenticate("usuario@test.com", null));
+    }
+
+    @Test
+    void authenticate_WhenEmailHasUppercaseAndSpaces_NormalizesAndReturnsUser() {
+        // Arrange (TC-A02: normalización trim().toLowerCase() del email)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        User authenticated = userService.authenticate("  LAURA@EXAMPLE.COM  ", "MiClaveSegura1");
+
+        // Assert
+        assertEquals("Laura Gómez", authenticated.getName());
+        assertEquals("laura@example.com", authenticated.getEmail());
+    }
+
+    @Test
+    void authenticate_WhenBothEmailAndPasswordAreNull_ThrowsInvalidCredentialsException() {
+        // Arrange (TC-A05: email == null && rawPassword == null)
+
+        // Act & Assert
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
+                () -> userService.authenticate(null, null)
+        );
+        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
+    }
+
+    @Test
+    void findByEmail_WhenCleanRegisteredEmail_ReturnsUser() {
+        // Arrange (TC-F01: caso válido limpio con email registrado)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("laura@example.com");
+
+        // Assert
+        assertTrue(result.isPresent());
+        assertEquals("Laura Gómez", result.get().getName());
+        assertEquals("laura@example.com", result.get().getEmail());
+    }
+
+    @Test
+    void findByEmail_WhenEmailHasUppercaseAndSpaces_NormalizesAndReturnsUser() {
+        // Arrange (TC-F02: normalización trim().toLowerCase())
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail("  LAURA@EXAMPLE.COM  ");
+
+        // Assert
+        assertTrue(result.isPresent());
+        assertEquals("Laura Gómez", result.get().getName());
+        assertEquals("laura@example.com", result.get().getEmail());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "inexistente@example.com", "laura @example.com"})
+    void findByEmail_WhenEmailIsInvalidOrNotRegistered_ReturnsEmptyOptional(String email) {
+        // Arrange (TC-F03..TC-F07: null, "", solo espacios, no registrado, espacio interno)
+        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
+
+        // Act
+        Optional<User> result = userService.findByEmail(email);
+
+        // Assert
+        assertTrue(result.isEmpty());
     }
 }

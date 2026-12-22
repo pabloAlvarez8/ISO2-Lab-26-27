@@ -5,6 +5,8 @@ import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.repository.PropertyRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -264,70 +266,10 @@ class PropertyServiceTest {
         assertEquals(LocalDate.of(2026, 12, 31), result);
     }
 
-    @Test
-    void parseDate_WhenEmptyString_ReturnsNull() {
-        // Arrange (TC-P05: cadena vacía exacta)
-        String input = "";
-
-        // Act
-        LocalDate result = propertyService.parseDate(input);
-
-        // Assert
-        assertNull(result);
-    }
-
-    @Test
-    void parseDate_WhenNullLiteralUppercaseWithSpaces_ReturnsNull() {
-        // Arrange (TC-P08: literal "null" en mayúsculas con espacios)
-        String input = "  NULL  ";
-
-        // Act
-        LocalDate result = propertyService.parseDate(input);
-
-        // Assert
-        assertNull(result);
-    }
-
-    @Test
-    void parseDate_WhenUndefinedLiteralMixedCaseWithSpaces_ReturnsNull() {
-        // Arrange (TC-P10: literal "undefined" con mayúscula y espacios)
-        String input = " Undefined ";
-
-        // Act
-        LocalDate result = propertyService.parseDate(input);
-
-        // Assert
-        assertNull(result);
-    }
-
-    @Test
-    void parseDate_WhenNonLeapYearFeb29_ReturnsNull() {
-        // Arrange (TC-P12: 29 de febrero en año no bisiesto)
-        String input = "2026-02-29";
-
-        // Act
-        LocalDate result = propertyService.parseDate(input);
-
-        // Assert
-        assertNull(result);
-    }
-
-    @Test
-    void parseDate_WhenMonthOutOfRange_ReturnsNull() {
-        // Arrange (TC-P13a: mes 13 fuera de rango)
-        String input = "2026-13-01";
-
-        // Act
-        LocalDate result = propertyService.parseDate(input);
-
-        // Assert
-        assertNull(result);
-    }
-
-    @Test
-    void parseDate_WhenIsoWithoutLeadingZeros_ReturnsNull() {
-        // Arrange (TC-P13b: fecha ISO sin ceros a la izquierda)
-        String input = "2026-1-5";
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  NULL  ", " Undefined ", "2026-02-29", "2026-13-01", "2026-1-5"})
+    void parseDate_WhenInvalidOrBlankLiterals_ReturnsNull(String input) {
+        // Arrange (TC-P05, TC-P08, TC-P10, TC-P12, TC-P13a, TC-P13b)
 
         // Act
         LocalDate result = propertyService.parseDate(input);

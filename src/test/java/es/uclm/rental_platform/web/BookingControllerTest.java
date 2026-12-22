@@ -2,10 +2,14 @@ package es.uclm.rental_platform.web;
 
 import es.uclm.rental_platform.domain.Booking;
 import es.uclm.rental_platform.domain.BookingStatus;
+import es.uclm.rental_platform.domain.Payment;
+import es.uclm.rental_platform.domain.PaymentMethod;
+import es.uclm.rental_platform.domain.PaymentStatus;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.persistence.User;
 import es.uclm.rental_platform.persistence.UserRepository;
 import es.uclm.rental_platform.repository.BookingRepository;
+import es.uclm.rental_platform.repository.PaymentRepository;
 import es.uclm.rental_platform.repository.PropertyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,9 +22,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -44,6 +52,9 @@ class BookingControllerTest {
     @Autowired
     private BookingRepository bookingRepository;
 
+    @Autowired
+    private PaymentRepository paymentRepository;
+
     private MockMvc mockMvc;
     private User testUser;
     private Property testProperty;
@@ -54,6 +65,7 @@ class BookingControllerTest {
                 .apply(springSecurity())
                 .build();
 
+        paymentRepository.deleteAll();
         bookingRepository.deleteAll();
         propertyRepository.deleteAll();
         userRepository.deleteAll();
@@ -139,6 +151,31 @@ class BookingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("booking/my-bookings"))
                 .andExpect(model().attribute("bookings", hasSize(1)));
+    }
+
+    @Test
+    @WithMockUser(username = "inquilino@test.com")
+    void showMyBookings_WhenBookingHasCompletedPayment_ShowsPaidBadgeAndHidesPayButton() throws Exception {
+        Booking paidBooking = bookingRepository.save(new Booking(testProperty, testUser,
+                LocalDate.now().plusDays(10), LocalDate.now().plusDays(14),
+                2, 480.0, BookingStatus.CONFIRMED));
+        paymentRepository.save(new Payment(
+                new BigDecimal("480.00"),
+                PaymentMethod.BIZUM,
+                PaymentStatus.COMPLETADO,
+                "Reserva #" + paidBooking.getId(),
+                "Inquilino Web",
+                "Bizum ••• 456",
+                paidBooking,
+                testProperty
+        ));
+
+        mockMvc.perform(get("/my-bookings").session(createAuthSession()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("booking/my-bookings"))
+                .andExpect(model().attribute("paidBookingIds", contains(paidBooking.getId())))
+                .andExpect(content().string(containsString("Pagada")))
+                .andExpect(content().string(not(containsString("/pagos/nuevo?bookingId=" + paidBooking.getId()))));
     }
 
     @Test
