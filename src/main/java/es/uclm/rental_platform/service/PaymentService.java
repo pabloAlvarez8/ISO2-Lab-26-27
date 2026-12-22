@@ -25,6 +25,8 @@ public class PaymentService {
 
     private static final BigDecimal DEFAULT_PAYMENT_AMOUNT = new BigDecimal("180.00");
     private static final int AMOUNT_SCALE = 2;
+    private static final int CARD_LAST_DIGITS = 4;
+    private static final int PHONE_LAST_DIGITS = 3;
 
     public record PaymentFormData(
             Booking booking,
@@ -61,45 +63,17 @@ public class PaymentService {
                                   String bizumPhone,
                                   String paypalEmail) {
 
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new InvalidPaymentDataException("El importe del pago debe ser obligatorio y estrictamente mayor que 0 €.");
-        }
-
-        if (paymentMethodRaw == null || paymentMethodRaw.isBlank()) {
-            throw new InvalidPaymentDataException("Debes seleccionar un método de pago válido.");
-        }
-
-        PaymentMethod paymentMethod;
-        try {
-            paymentMethod = PaymentMethod.valueOf(paymentMethodRaw.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new InvalidPaymentDataException("El método de pago seleccionado no es válido.");
-        }
-
-        if (holderName == null || holderName.isBlank()) {
-            throw new InvalidPaymentDataException("El nombre del titular del pago es obligatorio.");
-        }
+        validateAmount(amount);
+        PaymentMethod paymentMethod = parsePaymentMethod(paymentMethodRaw);
+        validateHolderName(holderName);
 
         String sanitizedReference = validateMethodFieldsAndBuildReference(
                 paymentMethod, cardNumber, expiryDate, cvv, bizumPhone, paypalEmail
         );
 
-        Booking booking = null;
-        Property property = null;
-
-        if (bookingId != null) {
-            booking = bookingRepository.findById(bookingId)
-                    .orElseThrow(() -> new InvalidPaymentDataException("La reserva asociada no existe con ID: " + bookingId));
-            property = booking.getProperty();
-        } else if (propertyId != null) {
-            property = propertyRepository.findById(propertyId)
-                    .orElseThrow(() -> new InvalidPaymentDataException("El alojamiento asociado no existe con ID: " + propertyId));
-        }
-
-        String effectiveConcept = (concept != null && !concept.isBlank())
-                ? concept.trim()
-                : buildDefaultConcept(booking, property);
-
+        Booking booking = resolveBooking(bookingId);
+        Property property = resolveProperty(booking, propertyId);
+        String effectiveConcept = resolveEffectiveConcept(concept, booking, property);
         BigDecimal normalizedAmount = amount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
 
         Payment payment = new Payment(
@@ -113,12 +87,64 @@ public class PaymentService {
                 property
         );
 
+        confirmPendingBooking(booking);
+
+        return paymentRepository.save(payment);
+    }
+
+    private void validateAmount(BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidPaymentDataException("El importe del pago debe ser obligatorio y estrictamente mayor que 0 €.");
+        }
+    }
+
+    private PaymentMethod parsePaymentMethod(String paymentMethodRaw) {
+        if (paymentMethodRaw == null || paymentMethodRaw.isBlank()) {
+            throw new InvalidPaymentDataException("Debes seleccionar un método de pago válido.");
+        }
+        try {
+            return PaymentMethod.valueOf(paymentMethodRaw.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidPaymentDataException("El método de pago seleccionado no es válido.");
+        }
+    }
+
+    private void validateHolderName(String holderName) {
+        if (holderName == null || holderName.isBlank()) {
+            throw new InvalidPaymentDataException("El nombre del titular del pago es obligatorio.");
+        }
+    }
+
+    private Booking resolveBooking(Long bookingId) {
+        if (bookingId == null) {
+            return null;
+        }
+        return bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new InvalidPaymentDataException("La reserva asociada no existe con ID: " + bookingId));
+    }
+
+    private Property resolveProperty(Booking booking, Long propertyId) {
+        if (booking != null) {
+            return booking.getProperty();
+        }
+        if (propertyId == null) {
+            return null;
+        }
+        return propertyRepository.findById(propertyId)
+                .orElseThrow(() -> new InvalidPaymentDataException("El alojamiento asociado no existe con ID: " + propertyId));
+    }
+
+    private String resolveEffectiveConcept(String concept, Booking booking, Property property) {
+        return (concept != null && !concept.isBlank())
+                ? concept.trim()
+                : buildDefaultConcept(booking, property);
+    }
+
+    private void confirmPendingBooking(Booking booking) {
         if (booking != null && booking.getStatus() == BookingStatus.PENDING) {
             booking.setStatus(BookingStatus.CONFIRMED);
             bookingRepository.save(booking);
         }
-
-        return paymentRepository.save(payment);
     }
 
     private String validateMethodFieldsAndBuildReference(PaymentMethod method,
@@ -127,40 +153,43 @@ public class PaymentService {
                                                          String cvv,
                                                          String bizumPhone,
                                                          String paypalEmail) {
-        switch (method) {
-            case TARJETA -> {
-                String cleanCard = cardNumber != null ? cardNumber.replaceAll("\\s+", "") : "";
-                if (!cleanCard.matches("\\d{13,19}")) {
-                    throw new InvalidPaymentDataException("El número de tarjeta debe contener entre 13 y 19 dígitos numéricos.");
-                }
-                if (expiryDate == null || !expiryDate.trim().matches("(0[1-9]|1[0-2])/\\d{2}")) {
-                    throw new InvalidPaymentDataException("La fecha de caducidad de la tarjeta debe tener el formato MM/AA (ej. 12/28).");
-                }
-                if (cvv == null || !cvv.trim().matches("\\d{3,4}")) {
-                    throw new InvalidPaymentDataException("El código de seguridad CVV debe tener 3 o 4 dígitos.");
-                }
-                String lastFour = cleanCard.substring(cleanCard.length() - 4);
-                return "Tarjeta •••• " + lastFour;
-            }
-            case BIZUM -> {
-                String cleanPhone = bizumPhone != null ? bizumPhone.replaceAll("\\s+", "") : "";
-                if (!cleanPhone.matches("\\+?\\d{9,12}")) {
-                    throw new InvalidPaymentDataException("El número de teléfono para Bizum debe tener al menos 9 dígitos válidos.");
-                }
-                String lastThree = cleanPhone.substring(cleanPhone.length() - 3);
-                return "Bizum ••• " + lastThree;
-            }
-            case PAYPAL -> {
-                if (paypalEmail == null || !paypalEmail.trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-                    throw new InvalidPaymentDataException("Debes indicar un correo electrónico válido para tu cuenta de PayPal.");
-                }
-                return "PayPal (" + paypalEmail.trim() + ")";
-            }
-            case TRANSFERENCIA -> {
-                return "Transferencia verificada";
-            }
+        return switch (method) {
+            case TARJETA -> validateCardAndBuildReference(cardNumber, expiryDate, cvv);
+            case BIZUM -> validateBizumAndBuildReference(bizumPhone);
+            case PAYPAL -> validatePaypalAndBuildReference(paypalEmail);
+            case TRANSFERENCIA -> "Transferencia verificada";
+        };
+    }
+
+    private String validateCardAndBuildReference(String cardNumber, String expiryDate, String cvv) {
+        String cleanCard = cardNumber != null ? cardNumber.replaceAll("\\s+", "") : "";
+        if (!cleanCard.matches("\\d{13,19}")) {
+            throw new InvalidPaymentDataException("El número de tarjeta debe contener entre 13 y 19 dígitos numéricos.");
         }
-        return "Pago verificado";
+        if (expiryDate == null || !expiryDate.trim().matches("(0[1-9]|1[0-2])/\\d{2}")) {
+            throw new InvalidPaymentDataException("La fecha de caducidad de la tarjeta debe tener el formato MM/AA (ej. 12/28).");
+        }
+        if (cvv == null || !cvv.trim().matches("\\d{3,4}")) {
+            throw new InvalidPaymentDataException("El código de seguridad CVV debe tener 3 o 4 dígitos.");
+        }
+        String lastFour = cleanCard.substring(cleanCard.length() - CARD_LAST_DIGITS);
+        return "Tarjeta •••• " + lastFour;
+    }
+
+    private String validateBizumAndBuildReference(String bizumPhone) {
+        String cleanPhone = bizumPhone != null ? bizumPhone.replaceAll("\\s+", "") : "";
+        if (!cleanPhone.matches("\\+?\\d{9,12}")) {
+            throw new InvalidPaymentDataException("El número de teléfono para Bizum debe tener al menos 9 dígitos válidos.");
+        }
+        String lastThree = cleanPhone.substring(cleanPhone.length() - PHONE_LAST_DIGITS);
+        return "Bizum ••• " + lastThree;
+    }
+
+    private String validatePaypalAndBuildReference(String paypalEmail) {
+        if (paypalEmail == null || !paypalEmail.trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw new InvalidPaymentDataException("Debes indicar un correo electrónico válido para tu cuenta de PayPal.");
+        }
+        return "PayPal (" + paypalEmail.trim() + ")";
     }
 
     private String buildDefaultConcept(Booking booking, Property property) {
