@@ -13,11 +13,14 @@ import es.uclm.rental_platform.service.PaymentService.PaymentFormData;
 import es.uclm.rental_platform.service.exception.InvalidPaymentDataException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -77,7 +80,31 @@ class PaymentControllerTest {
                 when(paymentService.preparePaymentForm(any(), any(), any(), any())).thenReturn(defaultFormData);
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"/pagos/nuevo", "/payments/new", "/pagos", "/payments"})
+        void paymentGetEndpoints_WhenAnonymous_RedirectToLogin(String path) throws Exception {
+                mockMvc.perform(get(path))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("http://localhost/login"));
+
+                verifyNoInteractions(paymentService);
+        }
+
         @Test
+        void processPayment_WhenAnonymousWithCsrf_RedirectsToLoginAndDoesNotCallService() throws Exception {
+                mockMvc.perform(post("/pagos")
+                                .with(csrf())
+                                .param("amount", "120.00")
+                                .param("paymentMethod", "TRANSFERENCIA")
+                                .param("holderName", "Lucía Gómez"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("http://localhost/login"));
+
+                verifyNoInteractions(paymentService);
+        }
+
+        @Test
+        @WithMockUser
         void showPaymentForm_WhenNoParams_ReturnsFormWithDefaults() throws Exception {
                 mockMvc.perform(get("/pagos/nuevo"))
                                 .andExpect(status().isOk())
@@ -91,6 +118,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenCustomAmountAndConceptWithoutIds_KeepsCustomValues() throws Exception {
                 PaymentFormData customFormData = new PaymentFormData(
                                 null, null, null, null,
@@ -110,6 +138,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenLoggedUserPresent_PrefillsHolderName() throws Exception {
                 MockHttpSession session = new MockHttpSession();
                 session.setAttribute("loggedUser", loggedUser);
@@ -120,6 +149,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenHolderNameAlreadyInFlash_KeepsFlashHolderName() throws Exception {
                 MockHttpSession session = new MockHttpSession();
                 session.setAttribute("loggedUser", loggedUser);
@@ -132,6 +162,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenLoggedUserHasNullName_DoesNotPrefillHolderName() throws Exception {
                 User userWithoutName = new User(null, "noname@example.com", "hashedPass", "TENANT");
                 MockHttpSession session = new MockHttpSession();
@@ -143,6 +174,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenBookingExists_UsesBookingAmountAndConcept() throws Exception {
                 PaymentFormData bookingFormData = new PaymentFormData(
                                 booking, property, 20L, 10L,
@@ -162,6 +194,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenPropertyExists_UsesPropertyPriceAndConcept() throws Exception {
                 PaymentFormData propertyFormData = new PaymentFormData(
                                 null, property, null, 10L,
@@ -179,6 +212,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenEnglishRoute_ReturnsFormView() throws Exception {
                 mockMvc.perform(get("/payments/new"))
                                 .andExpect(status().isOk())
@@ -186,6 +220,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenValid_CallsServiceAndRedirectsWithExactSuccessMessage() throws Exception {
                 Payment saved = new Payment(
                                 new BigDecimal("180.00"), PaymentMethod.TRANSFERENCIA, PaymentStatus.COMPLETADO,
@@ -214,6 +249,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithBookingId_RedirectsToRetryUrlAndPreservesInput() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -237,6 +273,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithPropertyId_RedirectsToRetryUrlAndPreservesInput() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -256,6 +293,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithoutIdsAndWithAmount_RedirectsWithAmountOnly() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -274,6 +312,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithoutIdsOrAmount_RedirectsToBaseFormUrl() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -289,6 +328,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenUnexpectedError_RedirectsToRetryUrlWithErrorFlash() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -304,6 +344,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenWithoutCsrf_ReturnsForbiddenAndDoesNotCallService() throws Exception {
                 mockMvc.perform(post("/pagos")
                                 .param("amount", "120.00")
@@ -315,6 +356,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void listPayments_ReturnsPaymentListViewWithRenderedDetails() throws Exception {
                 Payment payment = new Payment(
                                 new BigDecimal("180.00"), PaymentMethod.TARJETA, PaymentStatus.COMPLETADO,
@@ -337,6 +379,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void listPayments_WhenEnglishRouteAndEmpty_ShowsEmptyState() throws Exception {
                 when(paymentService.getAllPayments()).thenReturn(List.of());
 
