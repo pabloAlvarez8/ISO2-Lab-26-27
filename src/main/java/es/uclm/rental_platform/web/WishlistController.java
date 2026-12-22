@@ -2,7 +2,7 @@ package es.uclm.rental_platform.web;
 
 import es.uclm.rental_platform.domain.WishlistItem;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.persistence.UserRepository;
+import es.uclm.rental_platform.service.UserService;
 import es.uclm.rental_platform.service.WishlistService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.security.core.Authentication;
@@ -21,11 +21,11 @@ import java.util.List;
 public class WishlistController {
 
     private final WishlistService wishlistService;
-    private final UserRepository userRepository;
+    private final UserService userService;
 
-    public WishlistController(WishlistService wishlistService, UserRepository userRepository) {
+    public WishlistController(WishlistService wishlistService, UserService userService) {
         this.wishlistService = wishlistService;
-        this.userRepository = userRepository;
+        this.userService = userService;
     }
 
     private User getAuthenticatedUser(HttpSession session) {
@@ -36,7 +36,7 @@ public class WishlistController {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())) {
-            return userRepository.findByEmail(auth.getName()).orElse(null);
+            return userService.findByEmail(auth.getName()).orElse(null);
         }
         return null;
     }

@@ -3,8 +3,8 @@ package es.uclm.rental_platform.web;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.domain.WishlistItem;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.persistence.UserRepository;
 import es.uclm.rental_platform.security.SecurityConfig;
+import es.uclm.rental_platform.service.UserService;
 import es.uclm.rental_platform.service.WishlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +36,7 @@ class WishlistControllerTest {
     private WishlistService wishlistService;
 
     @MockBean
-    private UserRepository userRepository;
+    private UserService userService;
 
     private User loggedUser;
     private MockHttpSession session;
