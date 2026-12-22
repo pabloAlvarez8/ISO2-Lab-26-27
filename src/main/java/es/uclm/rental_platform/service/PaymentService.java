@@ -187,10 +187,26 @@ public class PaymentService {
     }
 
     private String validatePaypalAndBuildReference(String paypalEmail) {
-        if (paypalEmail == null || !paypalEmail.trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+        if (!isValidPaypalEmail(paypalEmail)) {
             throw new InvalidPaymentDataException("Debes indicar un correo electrónico válido para tu cuenta de PayPal.");
         }
         return "PayPal (" + paypalEmail.trim() + ")";
+    }
+
+    private boolean isValidPaypalEmail(String paypalEmail) {
+        if (paypalEmail == null) {
+            return false;
+        }
+        String trimmed = paypalEmail.trim();
+        int atIndex = trimmed.indexOf('@');
+        if (atIndex <= 0 || atIndex != trimmed.lastIndexOf('@')) {
+            return false;
+        }
+        String domain = trimmed.substring(atIndex + 1);
+        int dotIndex = domain.lastIndexOf('.');
+        return dotIndex > 0
+                && dotIndex < domain.length() - 1
+                && trimmed.chars().noneMatch(Character::isWhitespace);
     }
 
     private String buildDefaultConcept(Booking booking, Property property) {
