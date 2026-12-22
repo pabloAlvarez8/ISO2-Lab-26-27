@@ -17,6 +17,10 @@ import java.util.List;
 @Controller
 public class HomeController {
 
+    private static final double DEFAULT_MAX_PRICE = 400.0;
+    private static final double DEFAULT_MIN_RATING = 0.0;
+    private static final int DEFAULT_MIN_REVIEWS = 0;
+
     private final PropertyService propertyService;
 
     public HomeController(PropertyService propertyService) {
@@ -51,9 +55,9 @@ public class HomeController {
             @RequestParam(name = "q", required = false) String q,
             Model model
     ) {
-        String effectiveDestination = (destination != null && !destination.isBlank()) ? destination : q;
-        String rawCheckin = (checkin != null && !checkin.isBlank()) ? checkin : fechaEntrada;
-        String rawCheckout = (checkout != null && !checkout.isBlank()) ? checkout : fechaSalida;
+        String effectiveDestination = firstNonBlank(destination, q);
+        String rawCheckin = firstNonBlank(checkin, fechaEntrada);
+        String rawCheckout = firstNonBlank(checkout, fechaSalida);
 
         LocalDate parsedCheckin = propertyService.parseDate(rawCheckin);
         LocalDate parsedCheckout = propertyService.parseDate(rawCheckout);
@@ -76,16 +80,32 @@ public class HomeController {
         model.addAttribute("inmuebles", allProperties);
         model.addAttribute("filteredProperties", result.getProperties());
         model.addAttribute("searchError", result.getErrorMessage());
-        model.addAttribute("destination", effectiveDestination != null ? effectiveDestination.trim() : "");
-        model.addAttribute("checkin", parsedCheckin != null ? parsedCheckin.toString() : "");
-        model.addAttribute("checkout", parsedCheckout != null ? parsedCheckout.toString() : "");
+        model.addAttribute("destination", trimOrEmpty(effectiveDestination));
+        model.addAttribute("checkin", formatDateOrEmpty(parsedCheckin));
+        model.addAttribute("checkout", formatDateOrEmpty(parsedCheckout));
         model.addAttribute("guests", guests);
-        model.addAttribute("propertyType", propertyType != null ? propertyType.trim() : "");
-        model.addAttribute("maxPrice", maxPrice != null ? maxPrice : 400.0);
-        model.addAttribute("minRating", minRating != null ? minRating : 0.0);
-        model.addAttribute("minReviews", minReviews != null ? minReviews : 0);
-        model.addAttribute("q", q != null ? q.trim() : "");
+        model.addAttribute("propertyType", trimOrEmpty(propertyType));
+        model.addAttribute("maxPrice", defaultIfNull(maxPrice, DEFAULT_MAX_PRICE));
+        model.addAttribute("minRating", defaultIfNull(minRating, DEFAULT_MIN_RATING));
+        model.addAttribute("minReviews", defaultIfNull(minReviews, DEFAULT_MIN_REVIEWS));
+        model.addAttribute("q", trimOrEmpty(q));
 
         return "search";
+    }
+
+    private String firstNonBlank(String primary, String fallback) {
+        return (primary != null && !primary.isBlank()) ? primary : fallback;
+    }
+
+    private String trimOrEmpty(String value) {
+        return value != null ? value.trim() : "";
+    }
+
+    private String formatDateOrEmpty(LocalDate date) {
+        return date != null ? date.toString() : "";
+    }
+
+    private <T> T defaultIfNull(T value, T defaultValue) {
+        return value != null ? value : defaultValue;
     }
 }
