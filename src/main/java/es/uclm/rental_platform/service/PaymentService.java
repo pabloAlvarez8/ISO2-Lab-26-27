@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -103,7 +104,7 @@ public class PaymentService {
             throw new InvalidPaymentDataException("Debes seleccionar un método de pago válido.");
         }
         try {
-            return PaymentMethod.valueOf(paymentMethodRaw.trim().toUpperCase());
+            return PaymentMethod.valueOf(paymentMethodRaw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new InvalidPaymentDataException("El método de pago seleccionado no es válido.");
         }
