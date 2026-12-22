@@ -1,7 +1,7 @@
 # TEST_PLAN — Plan de Pruebas del Proyecto
 
 > **Ingeniería del Software II · Laboratorio 2026-2027**  
-> Este documento recoge la estrategia global de pruebas del proyecto **AlohaRent** (`es.uclm.rental_platform`) y se actualiza progresivamente durante las sesiones S6–S8 y el resto del desarrollo.
+> Este documento recoge la estrategia global de pruebas del proyecto **AlohaRent** (`es.uclm.rental_platform`) y se actualiza progresivamente durante las sesiones S6–S9 y el resto del desarrollo.
 
 ---
 
@@ -9,7 +9,7 @@
 
 - **Equipo / empresa:** AlohaRent
 - **Repositorio:** `pabloAlvarez8/ISO2-Lab-26-27`
-- **Versión del documento:** 0.5
+- **Versión del documento:** 0.6
 - **Responsable de mantener el plan:** Adrián Rafael de la Cruz de la Rosa (y equipo AlohaRent)
 - **Sprint / iteración actual:** Bloque 3 — Suite completa con Pagos (`#69`), mantenimiento S9 (`#71`) y cierre de documentación (`#67`)
 - **Última actualización:** 2026-12-22
@@ -98,7 +98,7 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 | FP-01 | `UserRepositoryTest` | Repositorio (`@DataJpaTest`) | Unicidad de email y consultas de usuario | Implementada (6 tests) |
 | FP-01 | `UserServiceTest` | Unitaria | Registro, validación email/contraseña/rol, `findByEmail`, login BCrypt (`#62`) | Implementada (47 tests) |
 | FP-01 | `AuthControllerTest` | Web | Rutas `/login`, `/register`, `/dashboard`, `/profile` | Implementada (14 tests) |
-| FP-01 | `SecurityConfigTest` | Web / Seguridad | Reglas públicas/protegidas y CSRF | Implementada (6 tests) |
+| FP-01 | `SecurityConfigTest` | Web / Seguridad | Reglas públicas/protegidas (incluido `/pagos/**`) y CSRF | Implementada (7 tests) |
 | FP-04 | `BookingRepositoryTest` | Repositorio (`@DataJpaTest`) | Consulta JPQL de solapamiento de reservas | Implementada (6 tests) |
 | FP-04 | `BookingServiceTest` | Unitaria | Invariantes de reserva, fronteras de fechas/aforo, precio y cancelación (`#59`) | Implementada (27 tests) |
 | FP-04 | `BookingControllerTest` | Web | Flujo de creación, listado y cancelación | Implementada (6 tests) |
@@ -112,8 +112,8 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 | FP-07 | `WishlistServiceTest` | Unitaria | Añadir, eliminar, toggle, duplicados y validaciones frontera (`#63`) | Implementada (36 tests) |
 | FP-07 | `WishlistControllerTest` | Web (`@WebMvcTest`) | Control de acceso, CSRF, toggle, open-redirect y borrado | Implementada (7 tests) |
 | FP-06 | `PaymentRepositoryTest` | Repositorio (`@DataJpaTest`) | Consultas por usuario, orden cronológico y conteo de pagos (`#69`) | Implementada (10 tests) |
-| FP-06 | `PaymentServiceTest` | Unitaria | Validación de importes, métodos de pago, tarjeta/Bizum y autorización (`#69`) | Implementada (36 tests) |
-| FP-06 | `PaymentControllerTest` | Web (`@WebMvcTest`) | Control de acceso, CSRF, formulario `/pagos/nuevo` e historial `/pagos` (`#69`) | Implementada (24 tests) |
+| FP-06 | `PaymentServiceTest` | Unitaria | Validación de importes, métodos de pago, tarjeta/Bizum, autorización y preparación del formulario (`#69`, `#67`) | Implementada (47 tests) |
+| FP-06 | `PaymentControllerTest` | Web (`@WebMvcTest`) | Control de acceso autenticado, CSRF, formulario `/pagos/nuevo` e historial `/pagos` (`#69`, `#67`) | Implementada (22 tests) |
 
 ---
 
@@ -152,8 +152,8 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 
 ### Última ejecución
 
-- **Fecha:** 2026-12-22 (`chore/67-final-sonar-and-docs` @ `57c9406`, integrando PR `#73` de Pagos `#69` y PR `#74` de mantenimiento `#71`)
-- **Resultado:** `BUILD SUCCESS` — **332 tests ejecutados, 0 fallos, 0 errores, 0 omitidos** en **20 clases**.
+- **Fecha:** 2026-12-22 (`chore/67-final-sonar-and-docs` @ `d67a640`, integrando PR `#73` de Pagos `#69`, PR `#74` de mantenimiento `#71` y correcciones ADR-002/seguridad `#67`)
+- **Resultado:** `BUILD SUCCESS` — **342 tests ejecutados, 0 fallos, 0 errores, 0 omitidos** en **20 clases**.
 - **Incidencias:** Ninguna (en JDK 25 se mantiene `mock-maker-subclass` en `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`).
 
 ---
@@ -163,23 +163,23 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 ### 10.1 Verificación — Cierre S9 · Maven y Surefire
 
 - **Fecha de verificación:** 2026-12-22
-- **Rama verificada:** `chore/67-final-sonar-and-docs` (`57c9406`)
+- **Rama verificada:** `chore/67-final-sonar-and-docs` (`d67a640`)
 - **Comando ejecutado:** `./mvnw clean verify` (en Windows: `.\mvnw.cmd clean verify`)
-- **Resultado:** `BUILD SUCCESS` (`Tests run: 332, Failures: 0, Errors: 0, Skipped: 0`)
+- **Resultado:** `BUILD SUCCESS` (`Tests run: 342, Failures: 0, Errors: 0, Skipped: 0`)
 - **Informes Surefire:** `target/surefire-reports/` (20 clases de test)
 
 ### 10.2 Cobertura — JaCoCo (`0.8.14`)
 
 - **Informe generado:** `target/site/jacoco/index.html` y `target/site/jacoco/jacoco.xml` (JaCoCo `0.8.14`)
-- **Cobertura global observada (34 clases, incluyendo el módulo `Payment` cubierto por `#69`):**
-  - Instrucciones: **88,9 %** (`3366` cubiertas / `419` perdidas, sobre `3785`)
-  - Ramas: **80,2 %** (`352` cubiertas / `87` perdidas, sobre `439`)
-  - Líneas: **88,5 %** (`792` cubiertas / `103` perdidas, sobre `895`)
-  - Métodos: **84,7 %** (`211` cubiertos / `38` perdidos, sobre `249`)
-  - Clases: **34 / 34** ejercitadas
+- **Cobertura global observada (35 clases, incluyendo el módulo `Payment` cubierto por `#69` y `PaymentFormData` de `#67`):**
+  - Instrucciones: **89,0 %** (`89,05 %` — `3406` cubiertas / `419` perdidas, sobre `3825`)
+  - Ramas: **79,8 %** (`79,81 %` — `344` cubiertas / `87` perdidas, sobre `431`)
+  - Líneas: **88,5 %** (`88,49 %` — `792` cubiertas / `103` perdidas, sobre `895`)
+  - Métodos: **85,1 %** (`85,10 %` — `217` cubiertos / `38` perdidos, sobre `255`)
+  - Clases: **35 / 35** ejercitadas
 - **Cobertura por paquete (instrucciones / ramas / líneas):**
-  - `es.uclm.rental_platform.service`: **95,1 %** / **96,6 %** / **96,0 %**
-  - `es.uclm.rental_platform.web`: **88,4 %** / **68,7 %** / **89,3 %**
+  - `es.uclm.rental_platform.service`: **95,5 %** / **96,9 %** / **96,3 %**
+  - `es.uclm.rental_platform.web`: **87,4 %** / **59,6 %** / **88,2 %**
   - `es.uclm.rental_platform.domain`: **77,9 %** / **45,6 %** / **77,2 %**
   - `es.uclm.rental_platform.persistence`: **87,5 %** / — / **88,5 %**
   - `es.uclm.rental_platform.security`: **100,0 %** / — / **100,0 %**
@@ -188,20 +188,20 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 
 ### 10.3 Interpretación y decisión
 
-- **Evolución tras `#69` (PR `#73`):** La incorporación de la suite dedicada de `Payment` (`PaymentRepositoryTest` 10, `PaymentServiceTest` 36 y `PaymentControllerTest` 24; `+70` tests) eleva el total a **332 tests en 20 clases** y recupera la cobertura global desde `70,0 %` hasta **88,9 % de instrucciones (`+748` cubiertas)**, **80,2 % de ramas (`+99`)** y **88,5 % de líneas**, alcanzando `34/34` clases ejercitadas y `100,0 %` en `service.exception`.
-- **Mantenibilidad de la suite (`#67`):** Se parametrizaron con `@ParameterizedTest` los grupos repetitivos señalados por SonarQube (`java:S5976`) en `UserServiceTest` y `PropertyServiceTest` (`57c9406`), manteniendo exactamente los mismos casos y aserciones (`332/332` en verde).
+- **Evolución tras `#69` (PR `#73`) y `#67`:** Tomando como referencia común con `docs/quality/QUALITY_PLAN.md` la pasada intermedia S9 (`262` tests en `17` clases, `70,3 %` instrucciones `2662/3785`, `57,4 %` ramas `252/439`), la incorporación de la suite dedicada de `Payment` (`#69`, PR `#73`) y las pruebas de los refactors ADR-002 y seguridad de `/pagos/**` (`#67`) elevan el total a **342 tests en 20 clases** y recuperan la cobertura global hasta **89,0 % de instrucciones (`+744` cubiertas, `+18,7 pp`)**, **79,8 % de ramas (`+92` cubiertas, `+22,4 pp`)** y **88,5 % de líneas**, alcanzando `35/35` clases ejercitadas y `100,0 %` en `security` y `service.exception`.
+- **Mantenibilidad de la suite (`#67`):** Se parametrizaron con `@ParameterizedTest` los grupos repetitivos señalados por SonarQube (`java:S5976`) en `UserServiceTest` y `PropertyServiceTest` (`57c9406`), y se alinearon `WishlistControllerTest`, `PaymentServiceTest`, `PaymentControllerTest` y `SecurityConfigTest` con la separación de capas ADR-002 y la protección autenticada de `/pagos/**` (`342/342` en verde).
 - **Decisión:** Mantener sin pruebas artificiales los getters defensivos de compatibilidad de `Property` y el punto de entrada `RentalPlatformApplication.main`.
 
 ### 10.4 Sonar — S9 · Reanálisis final y necesidades de prueba
 
-- **Análisis final de referencia:** `2026-12-22T12:25:59+0000`, rama `chore/67-final-sonar-and-docs` (`57c9406`, Analysis ID `305c018f-e084-44e9-b01a-cc739e04301e`, Task ID `b77fe427-bdfc-4c39-96b3-a918dbd4ea8f`; detalle completo en `docs/quality/QUALITY_PLAN.md`).
+- **Análisis final de referencia:** `2026-12-22T12:49:04+0000`, rama `chore/67-final-sonar-and-docs` (`d67a640`, Analysis ID `c7007f3f-45db-4e40-a6fe-8aaf9ab02bce`, Task ID `c5654462-882f-416d-aece-701c25b3c6e2`; detalle completo en `docs/quality/QUALITY_PLAN.md`).
 - **Quality Gate:** **Passed (`OK`)** (`over-compliant`, `6/6` condiciones en verde).
 - **Métricas principales en SonarQube:**
-  - **Código nuevo:** `0` incidencias (`new_violations: 0`), cobertura en código nuevo **`94,7 %`** (umbral `>= 75 %`), duplicación en código nuevo **`0,0 %`** (umbral `<= 3 %`), mantenibilidad **`A`**.
+  - **Código nuevo:** `0` incidencias (`new_violations: 0`), cobertura en código nuevo **`96,6 %`** (umbral `>= 75 %`), duplicación en código nuevo **`0,0 %`** (umbral `<= 3 %`), mantenibilidad **`A`**.
   - **Bugs (Reliability):** `0`
   - **Vulnerabilidades (Security):** `0`
-  - **Code Smells (Maintainability):** `91` totales (`BLOCKER: 1`, `CRITICAL: 17`, `MAJOR: 51`, `MINOR: 22`, `INFO: 0`; CCT: `18` High, `51` Medium, `22` Low; deuda técnica estimada: `910 min` / `15 h 10 min`).
-- **Relación con pruebas y mantenimiento:** Las suites ampliadas de `PropertyServiceTest` (`51` tests), `ReviewServiceTest` (`27` tests), `UserServiceTest` (`47` tests) y `Payment*Test` (`70` tests) garantizan ausencia de regresiones en el refactor de `#71` y en las limpiezas de `#67`, además de aportar red de seguridad para futuros refactors en `ReviewService`, `UserService`, `HomeController` y `Payment*`.
+  - **Code Smells (Maintainability):** `85` totales (`BLOCKER: 1`, `CRITICAL: 14`, `MAJOR: 48`, `MINOR: 22`, `INFO: 0`; deuda técnica estimada: `851 min` / `14 h 11 min`).
+- **Relación con pruebas y mantenimiento:** Las suites ampliadas de `PropertyServiceTest` (`51` tests), `ReviewServiceTest` (`27` tests), `UserServiceTest` (`47` tests), `Payment*Test` (`79` tests) y `SecurityConfigTest` (`7` tests) garantizan ausencia de regresiones en `#71` y `#67`, además de aportar red de seguridad para futuros refactors en `ReviewService`, `UserService`, `HomeController` y `PaymentService`.
 
 ---
 
@@ -218,4 +218,4 @@ Proteger los flujos funcionales críticos y las reglas de negocio de AlohaRent m
 
 ## 12. Resumen del estado de pruebas
 
-El proyecto cuenta con **332 tests automatizados** en **20 clases** reproducibles con `./mvnw clean verify` (`.\mvnw.cmd clean verify`) cubriendo usuarios/seguridad, reservas, inmuebles, búsqueda por disponibilidad, reseñas, favoritos (`Wishlist`) y pagos (`Payment`), con **88,9 % de cobertura global de instrucciones** (`80,2 %` ramas, `88,5 %` líneas, `84,7 %` métodos) sobre las **34 / 34 clases** medidas por JaCoCo `0.8.14`. El reanálisis final en SonarQube (`2026-12-22`, Analysis ID `305c018f-e084-44e9-b01a-cc739e04301e`) supera el **Quality Gate (`OK`)** con `0` incidencias en código nuevo, `94,7 %` de cobertura en código nuevo, `0,0 %` de duplicación en código nuevo, `0` bugs y `0` vulnerabilidades.
+El proyecto cuenta con **342 tests automatizados** en **20 clases** reproducibles con `./mvnw clean verify` (`.\mvnw.cmd clean verify`) cubriendo usuarios/seguridad, reservas, inmuebles, búsqueda por disponibilidad, reseñas, favoritos (`Wishlist`) y pagos (`Payment`), con **89,0 % de cobertura global de instrucciones** (`79,8 %` ramas, `88,5 %` líneas, `85,1 %` métodos) sobre las **35 / 35 clases** medidas por JaCoCo `0.8.14`. El reanálisis final en SonarQube (`2026-12-22`, Analysis ID `c7007f3f-45db-4e40-a6fe-8aaf9ab02bce`) supera el **Quality Gate (`OK`)** con `0` incidencias en código nuevo, `96,6 %` de cobertura en código nuevo, `0,0 %` de duplicación en código nuevo, `0` bugs y `0` vulnerabilidades.

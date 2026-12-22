@@ -19,7 +19,7 @@ Desarrollar una plataforma web para la gestión de alquiler de viviendas siguien
 
 ## Estado
 
-Cierre de documentación, pruebas automatizadas y aseguramiento de calidad. Con fichas de evidencia completadas para el **Hito 1 (Desarrollo funcional)**, el **Hito 2 (Pruebas y verificación automatizada)** y el **Hito 3 (Mantenimiento de la calidad)** (`AI-01`, `AI-02` y `AI-03`), **332 tests automatizados** en **20 clases** (`BUILD SUCCESS`), **88,9 % de cobertura de instrucciones** (`80,2 %` ramas, `88,5 %` líneas sobre `34` clases en JaCoCo) y **Quality Gate `OK`** en SonarQube (`0` incidencias en código nuevo, `0` bugs, `0` vulnerabilidades).
+Cierre de documentación, pruebas automatizadas y aseguramiento de calidad. Con fichas de evidencia completadas para el **Hito 1 (Desarrollo funcional)**, el **Hito 2 (Pruebas y verificación automatizada)** y el **Hito 3 (Mantenimiento de la calidad)** (`AI-01`, `AI-02` y `AI-03`), **342 tests automatizados** en **20 clases** (`BUILD SUCCESS`), **89,0 % de cobertura de instrucciones** (`79,8 %` ramas, `88,5 %` líneas sobre `35` clases en JaCoCo) y **Quality Gate `OK`** en SonarQube (`0` incidencias en código nuevo, `96,6 %` cobertura en código nuevo, `0` bugs, `0` vulnerabilidades).
 
 ## Funcionalidades principales
 
@@ -29,7 +29,7 @@ Cierre de documentación, pruebas automatizadas y aseguramiento de calidad. Con 
 - **Reservas:** Solicitud, cálculo automático de importe por noches, prevención de solapamiento de fechas, consulta de historial (`/my-bookings`) y cancelación autorizada.
 - **Valoraciones y reseñas:** Publicación de reseñas (`0.5`–`5.0` estrellas) con recálculo atómico de la puntuación media y contador por alojamiento.
 - **Lista de deseos (Favoritos):** Guardado, consulta (`/favoritos`) y eliminación de alojamientos favoritos por usuario.
-- **Pagos:** Pasarela de pago simulada persistente (`/pagos/nuevo`) e historial de transacciones (`/pagos`) vinculado a reservas y alojamientos.
+- **Pagos:** Pasarela de pago simulada persistente (`/pagos/nuevo`) e historial de transacciones (`/pagos`) protegidos con autenticación y vinculados a reservas y alojamientos.
 
 ## Stack tecnológico
 
