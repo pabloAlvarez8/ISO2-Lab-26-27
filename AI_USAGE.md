@@ -163,3 +163,16 @@ For each relevant AI-assisted task, record:
 - **Human Review & Adjustments:** Human developer reviewed and approved the implementation plan before any file modifications; verified that `PropertyService.java` was restored identically (`git diff -- src/` empty), no tests were added/weakened/deleted, and Git write operations remain strictly manual.
 - **Verification Executed:** `.\mvnw.cmd test -Dtest=PropertyServiceTest#search_WhenCheckOutNotAfterCheckIn_ReturnsError` (`verde → rojo [AssertionFailedError at line 130] → verde`) and `.\mvnw.cmd clean verify` passing 100% (`138/138` tests across 17 classes, `BUILD SUCCESS`, JaCoCo `82.8%` instructions / `63.6%` branches / `83.3%` lines).
 - **Evidence Sheet:** `docs/ai/AI-02-hito-pruebas-verificacion.md`
+
+---
+
+## Milestone 3 - Quality Maintenance (Hito 3 - Mantenimiento de la calidad)
+
+### Entry 3.1 — SonarQube S8 Baseline, PropertyService.search Refactor & S9 Quality Re-analysis (refactor/hito3-property-search-and-sonar)
+- **Date & Milestone:** `2026-12-22` | `Hito 3`
+- **Task / Issue:** `#71` (continuing PR `#72` in `develop`) — Execute S9 maintenance cycle: apply perfective refactor to `PropertyService.search`, re-run SonarQube analysis (`.\mvnw.cmd clean verify sonar:sonar`), update `docs/quality/QUALITY_PLAN.md` to v1.1 with before/after comparison, and create `docs/ai/AI-03-hito-mantenimiento-calidad.md`.
+- **AI Agent / Model Used:** Antigravity (applying `### Skill: Software quality analysis`).
+- **AI Proposal Summary:** Proposed extracting `validateSearchFilters`, `validateDates`, and `validateNumericFilters` (explicit `else` branch and single `return` to satisfy `java:S126` and `java:S1142`) in `PropertyService.java` without changing method signatures or Spanish validation messages, re-executing SonarQube against `http://172.20.48.132:9000` (`projectKey=AlohaRent`), and honestly documenting both the real improvements on `#71` and external context shifts (server Quality Profile update from `639` to `604` rules on `2026-12-22`, plus Pagos `#20` already present in `develop` and `4` `MAJOR` `new_violations` causing Quality Gate `ERROR`).
+- **Human Review & Adjustments:** Team reviewed and approved the scoped plan prior to edits; kept style noise deferred, verified no production contracts or tests were weakened, and confirmed the SonarQube API readings directly (`Task ID: 9b0dee3d-d2fe-46e5-a87c-a749dd627911`, `Analysis ID: 5866c8fe-215e-4e91-850e-44416939277b`). Note: `PropertyService.java:181` (`java:S109` magic number `5.0`) was moved into `validateNumericFilters` and triggered `1` of the `4` `new_violations` alongside `3× java:S5976` from `UserServiceTest` and `PropertyServiceTest`.
+- **Verification Executed:** `.\mvnw.cmd clean verify` (`262/262` tests passing across `17` classes, `BUILD SUCCESS`, JaCoCo `70.3%` instructions / `57.4%` branches across `34` classes; `PropertyService` `83.1%` instructions / `93.2%` branches) and `.\mvnw.cmd clean verify sonar:sonar` (`ANALYSIS SUCCESSFUL`, CE task `SUCCESS`, `0` bugs, `0` vulnerabilities, `95` code smells / `945 min`, Quality Gate `ERROR` due to `new_violations: 4 > 0`).
+- **Evidence Sheet:** `docs/ai/AI-03-hito-mantenimiento-calidad.md`
