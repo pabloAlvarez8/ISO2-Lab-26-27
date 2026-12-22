@@ -97,7 +97,10 @@
 
           <!-- Acciones si la reserva sigue activa -->
           <div th:if="${b.status.name() == 'CONFIRMED' or b.status.name() == 'PENDING'}" class="flex items-center gap-2">
-            <a th:href="@{/pagos/nuevo(bookingId=${b.id}, amount=${b.totalPrice})}" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-700 hover:to-sky-700 shadow-xs transition-all">
+            <span th:if="${paidBookingIds != null and paidBookingIds.contains(b.id)}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200">
+              ✓ Pagada
+            </span>
+            <a th:if="${paidBookingIds == null or !paidBookingIds.contains(b.id)}" th:href="@{/pagos/nuevo(bookingId=${b.id}, amount=${b.totalPrice})}" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-700 hover:to-sky-700 shadow-xs transition-all">
               💳 Pagar
             </a>
             <form th:action="@{'/bookings/' + ${b.id} + '/cancel'}" method="POST" onsubmit="return confirm('¿Seguro que deseas cancelar esta reserva?');">

@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -694,5 +695,24 @@ class PaymentServiceTest {
         assertEquals(new BigDecimal("180.00"), data.amount());
         assertEquals("Reserva de alojamiento en AlohaRent", data.concept());
         verify(propertyRepository).findById(99L);
+    }
+
+    @Test
+    void getPaidBookingIds_WhenNullOrEmpty_ReturnsEmptySetWithoutQueryingRepository() {
+        assertEquals(Set.of(), paymentService.getPaidBookingIds(null));
+        assertEquals(Set.of(), paymentService.getPaidBookingIds(List.of()));
+        verifyNoInteractions(paymentRepository);
+    }
+
+    @Test
+    void getPaidBookingIds_WhenIdsProvided_ReturnsCompletedBookingIds() {
+        List<Long> bookingIds = List.of(1L, 2L, 3L);
+        when(paymentRepository.findBookingIdsByStatusAndBookingIdIn(PaymentStatus.COMPLETADO, bookingIds))
+                .thenReturn(Set.of(1L, 3L));
+
+        Set<Long> paidIds = paymentService.getPaidBookingIds(bookingIds);
+
+        assertEquals(Set.of(1L, 3L), paidIds);
+        verify(paymentRepository).findBookingIdsByStatusAndBookingIdIn(PaymentStatus.COMPLETADO, bookingIds);
     }
 }

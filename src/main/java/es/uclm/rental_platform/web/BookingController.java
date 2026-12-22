@@ -4,6 +4,7 @@ import es.uclm.rental_platform.domain.Booking;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.persistence.User;
 import es.uclm.rental_platform.service.BookingService;
+import es.uclm.rental_platform.service.PaymentService;
 import es.uclm.rental_platform.service.PropertyService;
 import es.uclm.rental_platform.service.UserService;
 import es.uclm.rental_platform.service.exception.BookingOverlapException;
@@ -25,15 +26,18 @@ import java.util.List;
 public class BookingController {
 
     private final BookingService bookingService;
+    private final PaymentService paymentService;
     private final PropertyService propertyService;
     private final UserService userService;
     private final es.uclm.rental_platform.service.ReviewService reviewService;
 
     public BookingController(BookingService bookingService,
+                             PaymentService paymentService,
                              PropertyService propertyService,
                              UserService userService,
                              es.uclm.rental_platform.service.ReviewService reviewService) {
         this.bookingService = bookingService;
+        this.paymentService = paymentService;
         this.propertyService = propertyService;
         this.userService = userService;
         this.reviewService = reviewService;
@@ -111,7 +115,9 @@ public class BookingController {
         }
 
         List<Booking> bookings = bookingService.getBookingsByTenant(user.getId());
+        List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
         model.addAttribute("bookings", bookings);
+        model.addAttribute("paidBookingIds", paymentService.getPaidBookingIds(bookingIds));
         return "booking/my-bookings";
     }
 

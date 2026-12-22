@@ -16,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class PaymentService {
@@ -244,6 +246,14 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public List<Payment> getPaymentsByStatus(PaymentStatus status) {
         return paymentRepository.findByStatusOrderByPaymentDateDesc(status);
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> getPaidBookingIds(Collection<Long> bookingIds) {
+        if (bookingIds == null || bookingIds.isEmpty()) {
+            return Set.of();
+        }
+        return paymentRepository.findBookingIdsByStatusAndBookingIdIn(PaymentStatus.COMPLETADO, bookingIds);
     }
 }
 
