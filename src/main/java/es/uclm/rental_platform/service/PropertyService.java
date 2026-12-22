@@ -23,6 +23,12 @@ public class PropertyService {
 
     @Transactional
     public Property registerProperty(Property property) {
+        validatePropertyForRegistration(property);
+        synchronizeSearchAttributes(property);
+        return propertyRepository.save(property);
+    }
+
+    private void validatePropertyForRegistration(Property property) {
         if (property == null) {
             throw new IllegalArgumentException("El inmueble no puede ser nulo");
         }
@@ -38,23 +44,26 @@ public class PropertyService {
         if (property.getCapacity() <= 0) {
             throw new IllegalArgumentException("La capacidad debe ser mayor que 0");
         }
+    }
 
+    private void synchronizeSearchAttributes(Property property) {
         // Sincronización defensiva de atributos para búsqueda
-        if (property.getTitle() == null && property.getAddress() != null) {
+        if (shouldCopy(property.getTitle(), property.getAddress())) {
             property.setTitle(property.getAddress());
         }
-        if (property.getCity() == null && property.getDestination() != null) {
+        if (shouldCopy(property.getCity(), property.getDestination())) {
             property.setCity(property.getDestination());
         }
-        if (property.getPropertyType() == null && property.getType() != null) {
+        if (shouldCopy(property.getPropertyType(), property.getType())) {
             property.setPropertyType(property.getType());
         }
         if (property.getAvailable() == null) {
             property.setAvailable(true);
         }
+    }
 
-        // 3. Persistir en la base de datos
-        return propertyRepository.save(property);
+    private boolean shouldCopy(String target, String source) {
+        return target == null && source != null;
     }
 
     public List<Property> getAllProperties() {
