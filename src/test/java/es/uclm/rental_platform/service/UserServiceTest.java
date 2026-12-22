@@ -8,12 +8,16 @@ import es.uclm.rental_platform.service.exception.UserAlreadyExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -326,13 +330,25 @@ class UserServiceTest {
         assertEquals("Laura Gómez", authenticated.getName());
     }
 
-    @Test
-    void authenticate_WithInvalidPassword_ThrowsInvalidCredentialsException() {
+    private static Stream<Arguments> invalidCredentialsForRegisteredUser() {
+        return Stream.of(
+                Arguments.of("laura@example.com", "ClaveErronea123"),
+                Arguments.of("", "MiClaveSegura1"),                 // TC-A07: email vacío ""
+                Arguments.of("   ", "MiClaveSegura1"),              // TC-A08: email solo espacios
+                Arguments.of("laura@example.com", ""),              // TC-A10: contraseña vacía "" con email existente
+                Arguments.of("laura@example.com", "miclavesegura1"),// TC-A11a: contraseña sensible a mayúsculas
+                Arguments.of("laura@example.com", " MiClaveSegura1 ") // TC-A11b: contraseña sensible a espacios laterales
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidCredentialsForRegisteredUser")
+    void authenticate_WithInvalidCredentialsForRegisteredUser_ThrowsInvalidCredentialsException(String email, String rawPassword) {
         userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
 
         InvalidCredentialsException exception = assertThrows(
                 InvalidCredentialsException.class,
-                () -> userService.authenticate("laura@example.com", "ClaveErronea123")
+                () -> userService.authenticate(email, rawPassword)
         );
 
         assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
@@ -380,71 +396,6 @@ class UserServiceTest {
     }
 
     @Test
-    void authenticate_WhenEmailIsEmpty_ThrowsInvalidCredentialsException() {
-        // Arrange (TC-A07: email vacío "")
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act & Assert
-        InvalidCredentialsException exception = assertThrows(
-                InvalidCredentialsException.class,
-                () -> userService.authenticate("", "MiClaveSegura1")
-        );
-        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
-    }
-
-    @Test
-    void authenticate_WhenEmailIsBlankSpaces_ThrowsInvalidCredentialsException() {
-        // Arrange (TC-A08: email solo espacios)
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act & Assert
-        InvalidCredentialsException exception = assertThrows(
-                InvalidCredentialsException.class,
-                () -> userService.authenticate("   ", "MiClaveSegura1")
-        );
-        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
-    }
-
-    @Test
-    void authenticate_WhenPasswordIsEmpty_ThrowsInvalidCredentialsException() {
-        // Arrange (TC-A10: contraseña vacía "" con email existente)
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act & Assert
-        InvalidCredentialsException exception = assertThrows(
-                InvalidCredentialsException.class,
-                () -> userService.authenticate("laura@example.com", "")
-        );
-        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
-    }
-
-    @Test
-    void authenticate_WhenPasswordHasDifferentCase_ThrowsInvalidCredentialsException() {
-        // Arrange (TC-A11a: contraseña sensible a mayúsculas)
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act & Assert
-        InvalidCredentialsException exception = assertThrows(
-                InvalidCredentialsException.class,
-                () -> userService.authenticate("laura@example.com", "miclavesegura1")
-        );
-        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
-    }
-
-    @Test
-    void authenticate_WhenPasswordHasSurroundingSpaces_ThrowsInvalidCredentialsException() {
-        // Arrange (TC-A11b: contraseña sensible a espacios laterales)
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act & Assert
-        InvalidCredentialsException exception = assertThrows(
-                InvalidCredentialsException.class,
-                () -> userService.authenticate("laura@example.com", " MiClaveSegura1 ")
-        );
-        assertEquals("Correo o contraseña incorrectos.", exception.getMessage());
-    }
-
-    @Test
     void findByEmail_WhenCleanRegisteredEmail_ReturnsUser() {
         // Arrange (TC-F01: caso válido limpio con email registrado)
         userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
@@ -472,61 +423,15 @@ class UserServiceTest {
         assertEquals("laura@example.com", result.get().getEmail());
     }
 
-    @Test
-    void findByEmail_WhenEmailIsNull_ReturnsEmptyOptional() {
-        // Arrange (TC-F03: D1 C1a=T — cortocircuito con email == null)
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "inexistente@example.com", "laura @example.com"})
+    void findByEmail_WhenEmailIsInvalidOrNotRegistered_ReturnsEmptyOptional(String email) {
+        // Arrange (TC-F03..TC-F07: null, "", solo espacios, no registrado, espacio interno)
         userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
 
         // Act
-        Optional<User> result = userService.findByEmail(null);
-
-        // Assert
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    void findByEmail_WhenEmailIsEmpty_ReturnsEmptyOptional() {
-        // Arrange (TC-F04: D1 C1a=F, C1b=T — cadena vacía "")
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act
-        Optional<User> result = userService.findByEmail("");
-
-        // Assert
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    void findByEmail_WhenEmailIsBlankSpaces_ReturnsEmptyOptional() {
-        // Arrange (TC-F05: D1 C1a=F, C1b=T — solo espacios en blanco)
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act
-        Optional<User> result = userService.findByEmail("   ");
-
-        // Assert
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    void findByEmail_WhenEmailNotRegistered_ReturnsEmptyOptional() {
-        // Arrange (TC-F06: D1=F, usuario no encontrado en BD)
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act
-        Optional<User> result = userService.findByEmail("inexistente@example.com");
-
-        // Assert
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    void findByEmail_WhenEmailHasInternalSpace_ReturnsEmptyOptional() {
-        // Arrange (TC-F07: conjetura espacio interno no recortado por trim())
-        userService.registerUser("Laura Gómez", "laura@example.com", "MiClaveSegura1", "TENANT");
-
-        // Act
-        Optional<User> result = userService.findByEmail("laura @example.com");
+        Optional<User> result = userService.findByEmail(email);
 
         // Assert
         assertTrue(result.isEmpty());
