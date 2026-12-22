@@ -20,6 +20,8 @@ import java.util.List;
 @Controller
 public class WishlistController {
 
+    private static final String REDIRECT_LOGIN = "redirect:/login";
+
     private final WishlistService wishlistService;
     private final UserService userService;
 
@@ -45,7 +47,7 @@ public class WishlistController {
     public String showWishlist(HttpSession session, Model model) {
         User user = getAuthenticatedUser(session);
         if (user == null) {
-            return "redirect:/login";
+            return REDIRECT_LOGIN;
         }
 
         List<WishlistItem> wishlistItems = wishlistService.getUserWishlist(user.getId());
@@ -61,7 +63,7 @@ public class WishlistController {
                                  RedirectAttributes redirectAttributes) {
         User user = getAuthenticatedUser(session);
         if (user == null) {
-            return "redirect:/login";
+            return REDIRECT_LOGIN;
         }
 
         try {
@@ -84,7 +86,7 @@ public class WishlistController {
                                      RedirectAttributes redirectAttributes) {
         User user = getAuthenticatedUser(session);
         if (user == null) {
-            return "redirect:/login";
+            return REDIRECT_LOGIN;
         }
 
         try {

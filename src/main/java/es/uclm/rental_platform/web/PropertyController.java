@@ -21,6 +21,8 @@ import java.util.List;
 @Controller
 public class PropertyController {
 
+    private static final String LOGGED_USER_ATTR = "loggedUser";
+
     private final PropertyService propertyService;
     private final ReviewService reviewService;
     private final WishlistService wishlistService;
@@ -35,7 +37,7 @@ public class PropertyController {
 
     @GetMapping("/inmuebles/alta")
     public String showRegistrationForm(HttpSession session) {
-        User loggedUser = (User) session.getAttribute("loggedUser");
+        User loggedUser = (User) session.getAttribute(LOGGED_USER_ATTR);
         if (loggedUser == null || !"LANDLORD".equals(loggedUser.getRole())) {
             return "redirect:/login"; 
         }
@@ -53,7 +55,7 @@ public class PropertyController {
             HttpSession session,
             RedirectAttributes redirectAttributes) {
 
-        User loggedUser = (User) session.getAttribute("loggedUser");
+        User loggedUser = (User) session.getAttribute(LOGGED_USER_ATTR);
         if (loggedUser == null || !"LANDLORD".equals(loggedUser.getRole())) {
             return "redirect:/login";
         }
@@ -83,7 +85,7 @@ public class PropertyController {
 
         List<Review> reviews = reviewService.getReviewsByProperty(propertyId);
         long reviewCount = reviewService.countReviewsByProperty(propertyId);
-        User loggedUser = (User) session.getAttribute("loggedUser");
+        User loggedUser = (User) session.getAttribute(LOGGED_USER_ATTR);
         boolean inWishlist = loggedUser != null && wishlistService.isInWishlist(loggedUser.getId(), propertyId);
 
         model.addAttribute("property", property);
@@ -106,7 +108,7 @@ public class PropertyController {
             HttpSession session,
             RedirectAttributes redirectAttributes) {
 
-        User loggedUser = (User) session.getAttribute("loggedUser");
+        User loggedUser = (User) session.getAttribute(LOGGED_USER_ATTR);
         Long userId = loggedUser != null ? loggedUser.getId() : null;
         String effectiveAuthor = (loggedUser != null && loggedUser.getName() != null) ? loggedUser.getName() : authorName;
 
