@@ -7,10 +7,9 @@ import es.uclm.rental_platform.domain.PaymentMethod;
 import es.uclm.rental_platform.domain.PaymentStatus;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.repository.BookingRepository;
-import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.security.SecurityConfig;
 import es.uclm.rental_platform.service.PaymentService;
+import es.uclm.rental_platform.service.PaymentService.PaymentFormData;
 import es.uclm.rental_platform.service.exception.InvalidPaymentDataException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +24,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,15 +50,10 @@ class PaymentControllerTest {
         @MockBean
         private PaymentService paymentService;
 
-        @MockBean
-        private BookingRepository bookingRepository;
-
-        @MockBean
-        private PropertyRepository propertyRepository;
-
         private Property property;
         private Booking booking;
         private User loggedUser;
+        private PaymentFormData defaultFormData;
 
         @BeforeEach
         void setUp() {
@@ -76,7 +69,12 @@ class PaymentControllerTest {
                                 2, 360.0, BookingStatus.PENDING);
                 booking.setId(20L);
 
-                when(propertyRepository.findAll()).thenReturn(List.of(property));
+                defaultFormData = new PaymentFormData(
+                                null, null, null, null,
+                                new BigDecimal("180.00"),
+                                "Reserva de alojamiento en AlohaRent",
+                                List.of(property));
+                when(paymentService.preparePaymentForm(any(), any(), any(), any())).thenReturn(defaultFormData);
         }
 
         @Test
@@ -89,12 +87,17 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("paymentMethods", PaymentMethod.values()))
                                 .andExpect(model().attribute("properties", List.of(property)));
 
-                verify(propertyRepository).findAll();
-                verifyNoInteractions(bookingRepository, paymentService);
+                verify(paymentService).preparePaymentForm(null, null, null, null);
         }
 
         @Test
         void showPaymentForm_WhenCustomAmountAndConceptWithoutIds_KeepsCustomValues() throws Exception {
+                PaymentFormData customFormData = new PaymentFormData(
+                                null, null, null, null,
+                                new BigDecimal("210.00"), "Fianza estancia", List.of(property));
+                when(paymentService.preparePaymentForm(null, null, new BigDecimal("210.00"), "Fianza estancia"))
+                                .thenReturn(customFormData);
+
                 mockMvc.perform(get("/pagos/nuevo")
                                 .param("amount", "210.00")
                                 .param("concept", "Fianza estancia"))
@@ -103,16 +106,7 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("amount", new BigDecimal("210.00")))
                                 .andExpect(model().attribute("concept", "Fianza estancia"));
 
-                verify(propertyRepository).findAll();
-        }
-
-        @Test
-        void showPaymentForm_WhenBlankConceptWithoutIds_UsesDefaultConcept() throws Exception {
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("concept", "   "))
-                                .andExpect(status().isOk())
-                                .andExpect(view().name("payment/payment-form"))
-                                .andExpect(model().attribute("concept", "Reserva de alojamiento en AlohaRent"));
+                verify(paymentService).preparePaymentForm(null, null, new BigDecimal("210.00"), "Fianza estancia");
         }
 
         @Test
@@ -150,7 +144,10 @@ class PaymentControllerTest {
 
         @Test
         void showPaymentForm_WhenBookingExists_UsesBookingAmountAndConcept() throws Exception {
-                when(bookingRepository.findById(20L)).thenReturn(Optional.of(booking));
+                PaymentFormData bookingFormData = new PaymentFormData(
+                                booking, property, 20L, 10L,
+                                new BigDecimal("360.00"), "Reserva #20 - Ático Sol", List.of(property));
+                when(paymentService.preparePaymentForm(20L, null, null, null)).thenReturn(bookingFormData);
 
                 mockMvc.perform(get("/pagos/nuevo").param("bookingId", "20"))
                                 .andExpect(status().isOk())
@@ -161,50 +158,15 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("amount", new BigDecimal("360.00")))
                                 .andExpect(model().attribute("concept", "Reserva #20 - Ático Sol"));
 
-                verify(bookingRepository).findById(20L);
-                verify(propertyRepository).findAll();
-        }
-
-        @Test
-        void showPaymentForm_WhenBookingExistsWithCustomParams_KeepsCustomValues() throws Exception {
-                when(bookingRepository.findById(20L)).thenReturn(Optional.of(booking));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("bookingId", "20")
-                                .param("amount", "200.00")
-                                .param("concept", "Señal reserva"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("amount", new BigDecimal("200.00")))
-                                .andExpect(model().attribute("concept", "Señal reserva"));
-        }
-
-        @Test
-        void showPaymentForm_WhenBookingExistsWithBlankConcept_UsesDefaultBookingConcept() throws Exception {
-                when(bookingRepository.findById(20L)).thenReturn(Optional.of(booking));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("bookingId", "20")
-                                .param("concept", "   "))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("concept", "Reserva #20 - Ático Sol"));
-        }
-
-        @Test
-        void showPaymentForm_WhenBookingNotFound_UsesDefaults() throws Exception {
-                when(bookingRepository.findById(99L)).thenReturn(Optional.empty());
-
-                mockMvc.perform(get("/pagos/nuevo").param("bookingId", "99"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("bookingId", 99L))
-                                .andExpect(model().attribute("amount", new BigDecimal("180.00")))
-                                .andExpect(model().attribute("concept", "Reserva de alojamiento en AlohaRent"));
-
-                verify(bookingRepository).findById(99L);
+                verify(paymentService).preparePaymentForm(20L, null, null, null);
         }
 
         @Test
         void showPaymentForm_WhenPropertyExists_UsesPropertyPriceAndConcept() throws Exception {
-                when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
+                PaymentFormData propertyFormData = new PaymentFormData(
+                                null, property, null, 10L,
+                                new BigDecimal("120.00"), "Estancia en Ático Sol", List.of(property));
+                when(paymentService.preparePaymentForm(null, 10L, null, null)).thenReturn(propertyFormData);
 
                 mockMvc.perform(get("/pagos/nuevo").param("propertyId", "10"))
                                 .andExpect(status().isOk())
@@ -213,44 +175,7 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("amount", new BigDecimal("120.00")))
                                 .andExpect(model().attribute("concept", "Estancia en Ático Sol"));
 
-                verify(propertyRepository).findById(10L);
-        }
-
-        @Test
-        void showPaymentForm_WhenPropertyExistsWithCustomParams_KeepsCustomValues() throws Exception {
-                when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("propertyId", "10")
-                                .param("amount", "240.00")
-                                .param("concept", "Dos noches"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("amount", new BigDecimal("240.00")))
-                                .andExpect(model().attribute("concept", "Dos noches"));
-        }
-
-        @Test
-        void showPaymentForm_WhenPropertyExistsWithBlankConcept_UsesDefaultPropertyConcept() throws Exception {
-                when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("propertyId", "10")
-                                .param("concept", "   "))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("concept", "Estancia en Ático Sol"));
-        }
-
-        @Test
-        void showPaymentForm_WhenPropertyNotFound_UsesDefaults() throws Exception {
-                when(propertyRepository.findById(99L)).thenReturn(Optional.empty());
-
-                mockMvc.perform(get("/pagos/nuevo").param("propertyId", "99"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("propertyId", 99L))
-                                .andExpect(model().attribute("amount", new BigDecimal("180.00")))
-                                .andExpect(model().attribute("concept", "Reserva de alojamiento en AlohaRent"));
-
-                verify(propertyRepository).findById(99L);
+                verify(paymentService).preparePaymentForm(null, 10L, null, null);
         }
 
         @Test
