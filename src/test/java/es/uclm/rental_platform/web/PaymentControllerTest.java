@@ -7,25 +7,26 @@ import es.uclm.rental_platform.domain.PaymentMethod;
 import es.uclm.rental_platform.domain.PaymentStatus;
 import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.repository.BookingRepository;
-import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.security.SecurityConfig;
 import es.uclm.rental_platform.service.PaymentService;
+import es.uclm.rental_platform.service.PaymentService.PaymentFormData;
 import es.uclm.rental_platform.service.exception.InvalidPaymentDataException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,15 +53,10 @@ class PaymentControllerTest {
         @MockBean
         private PaymentService paymentService;
 
-        @MockBean
-        private BookingRepository bookingRepository;
-
-        @MockBean
-        private PropertyRepository propertyRepository;
-
         private Property property;
         private Booking booking;
         private User loggedUser;
+        private PaymentFormData defaultFormData;
 
         @BeforeEach
         void setUp() {
@@ -76,10 +72,39 @@ class PaymentControllerTest {
                                 2, 360.0, BookingStatus.PENDING);
                 booking.setId(20L);
 
-                when(propertyRepository.findAll()).thenReturn(List.of(property));
+                defaultFormData = new PaymentFormData(
+                                null, null, null, null,
+                                new BigDecimal("180.00"),
+                                "Reserva de alojamiento en AlohaRent",
+                                List.of(property));
+                when(paymentService.preparePaymentForm(any(), any(), any(), any())).thenReturn(defaultFormData);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/pagos/nuevo", "/payments/new", "/pagos", "/payments"})
+        void paymentGetEndpoints_WhenAnonymous_RedirectToLogin(String path) throws Exception {
+                mockMvc.perform(get(path))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("http://localhost/login"));
+
+                verifyNoInteractions(paymentService);
         }
 
         @Test
+        void processPayment_WhenAnonymousWithCsrf_RedirectsToLoginAndDoesNotCallService() throws Exception {
+                mockMvc.perform(post("/pagos")
+                                .with(csrf())
+                                .param("amount", "120.00")
+                                .param("paymentMethod", "TRANSFERENCIA")
+                                .param("holderName", "Lucía Gómez"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("http://localhost/login"));
+
+                verifyNoInteractions(paymentService);
+        }
+
+        @Test
+        @WithMockUser
         void showPaymentForm_WhenNoParams_ReturnsFormWithDefaults() throws Exception {
                 mockMvc.perform(get("/pagos/nuevo"))
                                 .andExpect(status().isOk())
@@ -89,12 +114,18 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("paymentMethods", PaymentMethod.values()))
                                 .andExpect(model().attribute("properties", List.of(property)));
 
-                verify(propertyRepository).findAll();
-                verifyNoInteractions(bookingRepository, paymentService);
+                verify(paymentService).preparePaymentForm(null, null, null, null);
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenCustomAmountAndConceptWithoutIds_KeepsCustomValues() throws Exception {
+                PaymentFormData customFormData = new PaymentFormData(
+                                null, null, null, null,
+                                new BigDecimal("210.00"), "Fianza estancia", List.of(property));
+                when(paymentService.preparePaymentForm(null, null, new BigDecimal("210.00"), "Fianza estancia"))
+                                .thenReturn(customFormData);
+
                 mockMvc.perform(get("/pagos/nuevo")
                                 .param("amount", "210.00")
                                 .param("concept", "Fianza estancia"))
@@ -103,19 +134,11 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("amount", new BigDecimal("210.00")))
                                 .andExpect(model().attribute("concept", "Fianza estancia"));
 
-                verify(propertyRepository).findAll();
+                verify(paymentService).preparePaymentForm(null, null, new BigDecimal("210.00"), "Fianza estancia");
         }
 
         @Test
-        void showPaymentForm_WhenBlankConceptWithoutIds_UsesDefaultConcept() throws Exception {
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("concept", "   "))
-                                .andExpect(status().isOk())
-                                .andExpect(view().name("payment/payment-form"))
-                                .andExpect(model().attribute("concept", "Reserva de alojamiento en AlohaRent"));
-        }
-
-        @Test
+        @WithMockUser
         void showPaymentForm_WhenLoggedUserPresent_PrefillsHolderName() throws Exception {
                 MockHttpSession session = new MockHttpSession();
                 session.setAttribute("loggedUser", loggedUser);
@@ -126,6 +149,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenHolderNameAlreadyInFlash_KeepsFlashHolderName() throws Exception {
                 MockHttpSession session = new MockHttpSession();
                 session.setAttribute("loggedUser", loggedUser);
@@ -138,6 +162,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenLoggedUserHasNullName_DoesNotPrefillHolderName() throws Exception {
                 User userWithoutName = new User(null, "noname@example.com", "hashedPass", "TENANT");
                 MockHttpSession session = new MockHttpSession();
@@ -149,8 +174,12 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void showPaymentForm_WhenBookingExists_UsesBookingAmountAndConcept() throws Exception {
-                when(bookingRepository.findById(20L)).thenReturn(Optional.of(booking));
+                PaymentFormData bookingFormData = new PaymentFormData(
+                                booking, property, 20L, 10L,
+                                new BigDecimal("360.00"), "Reserva #20 - Ático Sol", List.of(property));
+                when(paymentService.preparePaymentForm(20L, null, null, null)).thenReturn(bookingFormData);
 
                 mockMvc.perform(get("/pagos/nuevo").param("bookingId", "20"))
                                 .andExpect(status().isOk())
@@ -161,50 +190,16 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("amount", new BigDecimal("360.00")))
                                 .andExpect(model().attribute("concept", "Reserva #20 - Ático Sol"));
 
-                verify(bookingRepository).findById(20L);
-                verify(propertyRepository).findAll();
+                verify(paymentService).preparePaymentForm(20L, null, null, null);
         }
 
         @Test
-        void showPaymentForm_WhenBookingExistsWithCustomParams_KeepsCustomValues() throws Exception {
-                when(bookingRepository.findById(20L)).thenReturn(Optional.of(booking));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("bookingId", "20")
-                                .param("amount", "200.00")
-                                .param("concept", "Señal reserva"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("amount", new BigDecimal("200.00")))
-                                .andExpect(model().attribute("concept", "Señal reserva"));
-        }
-
-        @Test
-        void showPaymentForm_WhenBookingExistsWithBlankConcept_UsesDefaultBookingConcept() throws Exception {
-                when(bookingRepository.findById(20L)).thenReturn(Optional.of(booking));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("bookingId", "20")
-                                .param("concept", "   "))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("concept", "Reserva #20 - Ático Sol"));
-        }
-
-        @Test
-        void showPaymentForm_WhenBookingNotFound_UsesDefaults() throws Exception {
-                when(bookingRepository.findById(99L)).thenReturn(Optional.empty());
-
-                mockMvc.perform(get("/pagos/nuevo").param("bookingId", "99"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("bookingId", 99L))
-                                .andExpect(model().attribute("amount", new BigDecimal("180.00")))
-                                .andExpect(model().attribute("concept", "Reserva de alojamiento en AlohaRent"));
-
-                verify(bookingRepository).findById(99L);
-        }
-
-        @Test
+        @WithMockUser
         void showPaymentForm_WhenPropertyExists_UsesPropertyPriceAndConcept() throws Exception {
-                when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
+                PaymentFormData propertyFormData = new PaymentFormData(
+                                null, property, null, 10L,
+                                new BigDecimal("120.00"), "Estancia en Ático Sol", List.of(property));
+                when(paymentService.preparePaymentForm(null, 10L, null, null)).thenReturn(propertyFormData);
 
                 mockMvc.perform(get("/pagos/nuevo").param("propertyId", "10"))
                                 .andExpect(status().isOk())
@@ -213,47 +208,11 @@ class PaymentControllerTest {
                                 .andExpect(model().attribute("amount", new BigDecimal("120.00")))
                                 .andExpect(model().attribute("concept", "Estancia en Ático Sol"));
 
-                verify(propertyRepository).findById(10L);
+                verify(paymentService).preparePaymentForm(null, 10L, null, null);
         }
 
         @Test
-        void showPaymentForm_WhenPropertyExistsWithCustomParams_KeepsCustomValues() throws Exception {
-                when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("propertyId", "10")
-                                .param("amount", "240.00")
-                                .param("concept", "Dos noches"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("amount", new BigDecimal("240.00")))
-                                .andExpect(model().attribute("concept", "Dos noches"));
-        }
-
-        @Test
-        void showPaymentForm_WhenPropertyExistsWithBlankConcept_UsesDefaultPropertyConcept() throws Exception {
-                when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
-
-                mockMvc.perform(get("/pagos/nuevo")
-                                .param("propertyId", "10")
-                                .param("concept", "   "))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("concept", "Estancia en Ático Sol"));
-        }
-
-        @Test
-        void showPaymentForm_WhenPropertyNotFound_UsesDefaults() throws Exception {
-                when(propertyRepository.findById(99L)).thenReturn(Optional.empty());
-
-                mockMvc.perform(get("/pagos/nuevo").param("propertyId", "99"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("propertyId", 99L))
-                                .andExpect(model().attribute("amount", new BigDecimal("180.00")))
-                                .andExpect(model().attribute("concept", "Reserva de alojamiento en AlohaRent"));
-
-                verify(propertyRepository).findById(99L);
-        }
-
-        @Test
+        @WithMockUser
         void showPaymentForm_WhenEnglishRoute_ReturnsFormView() throws Exception {
                 mockMvc.perform(get("/payments/new"))
                                 .andExpect(status().isOk())
@@ -261,6 +220,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenValid_CallsServiceAndRedirectsWithExactSuccessMessage() throws Exception {
                 Payment saved = new Payment(
                                 new BigDecimal("180.00"), PaymentMethod.TRANSFERENCIA, PaymentStatus.COMPLETADO,
@@ -289,6 +249,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithBookingId_RedirectsToRetryUrlAndPreservesInput() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -312,6 +273,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithPropertyId_RedirectsToRetryUrlAndPreservesInput() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -331,6 +293,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithoutIdsAndWithAmount_RedirectsWithAmountOnly() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -349,6 +312,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenInvalidWithoutIdsOrAmount_RedirectsToBaseFormUrl() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -364,6 +328,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenUnexpectedError_RedirectsToRetryUrlWithErrorFlash() throws Exception {
                 when(paymentService.processPayment(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
                                 any()))
@@ -379,6 +344,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void processPayment_WhenWithoutCsrf_ReturnsForbiddenAndDoesNotCallService() throws Exception {
                 mockMvc.perform(post("/pagos")
                                 .param("amount", "120.00")
@@ -390,6 +356,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void listPayments_ReturnsPaymentListViewWithRenderedDetails() throws Exception {
                 Payment payment = new Payment(
                                 new BigDecimal("180.00"), PaymentMethod.TARJETA, PaymentStatus.COMPLETADO,
@@ -412,6 +379,7 @@ class PaymentControllerTest {
         }
 
         @Test
+        @WithMockUser
         void listPayments_WhenEnglishRouteAndEmpty_ShowsEmptyState() throws Exception {
                 when(paymentService.getAllPayments()).thenReturn(List.of());
 

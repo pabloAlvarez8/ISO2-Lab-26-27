@@ -1,12 +1,8 @@
 package es.uclm.rental_platform.web;
 
-import es.uclm.rental_platform.domain.Booking;
 import es.uclm.rental_platform.domain.Payment;
 import es.uclm.rental_platform.domain.PaymentMethod;
-import es.uclm.rental_platform.domain.Property;
 import es.uclm.rental_platform.persistence.User;
-import es.uclm.rental_platform.repository.BookingRepository;
-import es.uclm.rental_platform.repository.PropertyRepository;
 import es.uclm.rental_platform.service.PaymentService;
 import es.uclm.rental_platform.service.exception.InvalidPaymentDataException;
 import jakarta.servlet.http.HttpSession;
@@ -18,22 +14,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 
 @Controller
 public class PaymentController {
 
-    private final PaymentService paymentService;
-    private final BookingRepository bookingRepository;
-    private final PropertyRepository propertyRepository;
+    private static final String ATTR_HOLDER_NAME = "holderName";
 
-    public PaymentController(PaymentService paymentService,
-                             BookingRepository bookingRepository,
-                             PropertyRepository propertyRepository) {
+    private final PaymentService paymentService;
+
+    public PaymentController(PaymentService paymentService) {
         this.paymentService = paymentService;
-        this.bookingRepository = bookingRepository;
-        this.propertyRepository = propertyRepository;
     }
 
     @GetMapping({"/pagos/nuevo", "/payments/new"})
@@ -44,54 +35,23 @@ public class PaymentController {
                                   HttpSession session,
                                   Model model) {
 
-        Booking booking = null;
-        Property property = null;
-        BigDecimal effectiveAmount = amount;
-        String effectiveConcept = concept;
-
-        if (bookingId != null) {
-            booking = bookingRepository.findById(bookingId).orElse(null);
-            if (booking != null) {
-                property = booking.getProperty();
-                if (effectiveAmount == null) {
-                    effectiveAmount = BigDecimal.valueOf(booking.getTotalPrice()).setScale(2, RoundingMode.HALF_UP);
-                }
-                if (effectiveConcept == null || effectiveConcept.isBlank()) {
-                    effectiveConcept = "Reserva #" + booking.getId() + " - " + property.getTitle();
-                }
-            }
-        } else if (propertyId != null) {
-            property = propertyRepository.findById(propertyId).orElse(null);
-            if (property != null) {
-                if (effectiveAmount == null) {
-                    effectiveAmount = BigDecimal.valueOf(property.getPricePerNight()).setScale(2, RoundingMode.HALF_UP);
-                }
-                if (effectiveConcept == null || effectiveConcept.isBlank()) {
-                    effectiveConcept = "Estancia en " + property.getTitle();
-                }
-            }
-        }
-
-        if (effectiveAmount == null) {
-            effectiveAmount = new BigDecimal("180.00");
-        }
-        if (effectiveConcept == null || effectiveConcept.isBlank()) {
-            effectiveConcept = "Reserva de alojamiento en AlohaRent";
-        }
+        PaymentService.PaymentFormData formData = paymentService.preparePaymentForm(
+                bookingId, propertyId, amount, concept
+        );
 
         User loggedUser = (User) session.getAttribute("loggedUser");
-        if (!model.containsAttribute("holderName") && loggedUser != null && loggedUser.getName() != null) {
-            model.addAttribute("holderName", loggedUser.getName());
+        if (!model.containsAttribute(ATTR_HOLDER_NAME) && loggedUser != null && loggedUser.getName() != null) {
+            model.addAttribute(ATTR_HOLDER_NAME, loggedUser.getName());
         }
 
-        model.addAttribute("booking", booking);
-        model.addAttribute("property", property);
-        model.addAttribute("bookingId", booking != null ? booking.getId() : bookingId);
-        model.addAttribute("propertyId", property != null ? property.getId() : propertyId);
-        model.addAttribute("amount", effectiveAmount);
-        model.addAttribute("concept", effectiveConcept);
+        model.addAttribute("booking", formData.booking());
+        model.addAttribute("property", formData.property());
+        model.addAttribute("bookingId", formData.bookingId());
+        model.addAttribute("propertyId", formData.propertyId());
+        model.addAttribute("amount", formData.amount());
+        model.addAttribute("concept", formData.concept());
         model.addAttribute("paymentMethods", PaymentMethod.values());
-        model.addAttribute("properties", propertyRepository.findAll());
+        model.addAttribute("properties", formData.properties());
 
         return "payment/payment-form";
     }
@@ -121,7 +81,7 @@ public class PaymentController {
             return "redirect:/pagos";
         } catch (InvalidPaymentDataException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            redirectAttributes.addFlashAttribute("holderName", holderName);
+            redirectAttributes.addFlashAttribute(ATTR_HOLDER_NAME, holderName);
             redirectAttributes.addFlashAttribute("selectedMethod", paymentMethod);
             return buildRetryRedirectUrl(bookingId, propertyId, amount);
         } catch (Exception e) {

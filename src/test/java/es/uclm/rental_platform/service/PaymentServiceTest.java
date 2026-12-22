@@ -549,4 +549,150 @@ class PaymentServiceTest {
         assertSame(pendingBooking, payment.getBooking());
         assertSame(property, payment.getProperty());
     }
+
+    @Test
+    void preparePaymentForm_WhenNoParams_ReturnsDefaultAmountConceptAndProperties() {
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(null, null, null, null);
+
+        assertNull(data.booking());
+        assertNull(data.property());
+        assertNull(data.bookingId());
+        assertNull(data.propertyId());
+        assertEquals(new BigDecimal("180.00"), data.amount());
+        assertEquals("Reserva de alojamiento en AlohaRent", data.concept());
+        assertEquals(List.of(property), data.properties());
+        verify(propertyRepository).findAll();
+        verifyNoInteractions(bookingRepository, paymentRepository);
+    }
+
+    @Test
+    void preparePaymentForm_WhenCustomAmountAndConceptWithoutIds_KeepsCustomValues() {
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(
+                null, null, new BigDecimal("210.00"), "Fianza estancia"
+        );
+
+        assertEquals(new BigDecimal("210.00"), data.amount());
+        assertEquals("Fianza estancia", data.concept());
+    }
+
+    @Test
+    void preparePaymentForm_WhenBlankConceptWithoutIds_UsesDefaultConcept() {
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(null, null, null, "   ");
+
+        assertEquals(new BigDecimal("180.00"), data.amount());
+        assertEquals("Reserva de alojamiento en AlohaRent", data.concept());
+    }
+
+    @Test
+    void preparePaymentForm_WhenBookingExists_UsesBookingAmountAndConcept() {
+        when(bookingRepository.findById(20L)).thenReturn(Optional.of(pendingBooking));
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(20L, null, null, null);
+
+        assertSame(pendingBooking, data.booking());
+        assertSame(property, data.property());
+        assertEquals(20L, data.bookingId());
+        assertEquals(10L, data.propertyId());
+        assertEquals(new BigDecimal("360.00"), data.amount());
+        assertEquals("Reserva #20 - Ático Sol", data.concept());
+        verify(bookingRepository).findById(20L);
+        verify(propertyRepository).findAll();
+    }
+
+    @Test
+    void preparePaymentForm_WhenBookingExistsWithCustomParams_KeepsCustomValues() {
+        when(bookingRepository.findById(20L)).thenReturn(Optional.of(pendingBooking));
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(
+                20L, null, new BigDecimal("200.00"), "Señal reserva"
+        );
+
+        assertEquals(new BigDecimal("200.00"), data.amount());
+        assertEquals("Señal reserva", data.concept());
+    }
+
+    @Test
+    void preparePaymentForm_WhenBookingExistsWithBlankConcept_UsesDefaultBookingConcept() {
+        when(bookingRepository.findById(20L)).thenReturn(Optional.of(pendingBooking));
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(20L, null, null, "   ");
+
+        assertEquals("Reserva #20 - Ático Sol", data.concept());
+    }
+
+    @Test
+    void preparePaymentForm_WhenBookingNotFound_UsesDefaultsAndPreservesBookingId() {
+        when(bookingRepository.findById(99L)).thenReturn(Optional.empty());
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(99L, null, null, null);
+
+        assertNull(data.booking());
+        assertNull(data.property());
+        assertEquals(99L, data.bookingId());
+        assertEquals(new BigDecimal("180.00"), data.amount());
+        assertEquals("Reserva de alojamiento en AlohaRent", data.concept());
+        verify(bookingRepository).findById(99L);
+    }
+
+    @Test
+    void preparePaymentForm_WhenPropertyExists_UsesPropertyPriceAndConcept() {
+        when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(null, 10L, null, null);
+
+        assertNull(data.booking());
+        assertSame(property, data.property());
+        assertEquals(10L, data.propertyId());
+        assertEquals(new BigDecimal("120.00"), data.amount());
+        assertEquals("Estancia en Ático Sol", data.concept());
+        verify(propertyRepository).findById(10L);
+    }
+
+    @Test
+    void preparePaymentForm_WhenPropertyExistsWithCustomParams_KeepsCustomValues() {
+        when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(
+                null, 10L, new BigDecimal("240.00"), "Dos noches"
+        );
+
+        assertEquals(new BigDecimal("240.00"), data.amount());
+        assertEquals("Dos noches", data.concept());
+    }
+
+    @Test
+    void preparePaymentForm_WhenPropertyExistsWithBlankConcept_UsesDefaultPropertyConcept() {
+        when(propertyRepository.findById(10L)).thenReturn(Optional.of(property));
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(null, 10L, null, "   ");
+
+        assertEquals("Estancia en Ático Sol", data.concept());
+    }
+
+    @Test
+    void preparePaymentForm_WhenPropertyNotFound_UsesDefaultsAndPreservesPropertyId() {
+        when(propertyRepository.findById(99L)).thenReturn(Optional.empty());
+        when(propertyRepository.findAll()).thenReturn(List.of(property));
+
+        PaymentService.PaymentFormData data = paymentService.preparePaymentForm(null, 99L, null, null);
+
+        assertNull(data.property());
+        assertEquals(99L, data.propertyId());
+        assertEquals(new BigDecimal("180.00"), data.amount());
+        assertEquals("Reserva de alojamiento en AlohaRent", data.concept());
+        verify(propertyRepository).findById(99L);
+    }
 }

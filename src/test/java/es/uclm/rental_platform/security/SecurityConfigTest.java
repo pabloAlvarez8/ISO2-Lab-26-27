@@ -49,6 +49,15 @@ class SecurityConfigTest {
     }
 
     @Test
+    void protectedPayments_WhenAnonymous_RedirectsToLogin() throws Exception {
+        for (String path : new String[]{"/pagos", "/pagos/nuevo", "/payments", "/payments/new"}) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("http://localhost/login"));
+        }
+    }
+
+    @Test
     @WithMockUser
     void protectedProfile_WhenAuthenticated_IsAccessible() throws Exception {
         MockHttpSession session = new MockHttpSession();

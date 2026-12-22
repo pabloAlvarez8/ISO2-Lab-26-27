@@ -15,6 +15,8 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class PropertyService {
 
+    private static final double MAX_RATING = 5.0;
+
     private final PropertyRepository propertyRepository;
 
     public PropertyService(PropertyRepository propertyRepository) {
@@ -178,7 +180,7 @@ public class PropertyService {
             error = "El número de viajeros debe ser al menos 1.";
         } else if (maxPrice != null && maxPrice < 0) {
             error = "El precio máximo no puede ser negativo.";
-        } else if (minRating != null && (minRating < 0.0 || minRating > 5.0)) {
+        } else if (minRating != null && (minRating < 0.0 || minRating > MAX_RATING)) {
             error = "La valoración debe estar comprendida entre 0 y 5 estrellas.";
         } else if (minReviews != null && minReviews < 0) {
             error = "El número de reseñas no puede ser negativo.";

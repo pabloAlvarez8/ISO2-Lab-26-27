@@ -6,20 +6,20 @@
 ## 1. Identificación
 
 - **Equipo / empresa:** AlohaRent
-- **Integrantes:** Pablo Álvarez Peinado, Daira Lucia Garcia Mendez, Adrián Rafael de la Cruz de la Rosa, Alberto López Alcázar, Daniel Fernandez Palacios
+- **Integrantes:** Pablo Álvarez Peinado, Daira Lucía García Méndez, Adrián Rafael de la Cruz de la Rosa, Alberto López Alcázar, Daniel Fernández Palacios
 - **Repositorio:** `pabloAlvarez8/ISO2-Lab-26-27`
-- **Versión del documento:** 1.1
+- **Versión del documento:** 1.3
 - **Fecha de actualización:** 2026-12-22
-- **Sprint / bloque actual:** Bloque 3 (S9 Mantenimiento de la calidad / Hito 3)
+- **Sprint / bloque actual:** Bloque 3 (S9 Mantenimiento de la calidad / Hito 3 — Cierre final)
 
 ---
 
 ## 2. Alcance y objetivos de calidad
 
-Este plan aplica a la base actual en `main` (Spring Boot `3.3.4`, Java `21`, Spring Data JPA + H2, Spring Security y Thymeleaf) y evoluciona junto con las pruebas automatizadas y el análisis estático.
+Este plan aplica a la base actual en `develop` (tomando como línea base histórica S8 la rama `main`; Spring Boot `3.3.4`, Java `21`, Spring Data JPA + H2, Spring Security y Thymeleaf) y evoluciona junto con las pruebas automatizadas y el análisis estático.
 
 ### 2.1. Fiabilidad
-- Garantizar el comportamiento correcto de los flujos críticos: registro/login, alta y detalle de inmuebles, búsqueda con disponibilidad por fechas, reservas/cancelaciones, valoraciones y lista de deseos.
+- Garantizar el comportamiento correcto de los flujos críticos: registro/login, alta y detalle de inmuebles, búsqueda con disponibilidad por fechas, reservas/cancelaciones, valoraciones, lista de deseos y pasarela de pagos.
 - Proteger reglas de negocio e invariantes de dominio (no solapamiento de reservas `CONFIRMED`, coherencia de fechas, capacidad máxima, rango de valoración `0.5`–`5.0`) mediante excepciones controladas y pruebas automatizadas.
 
 ### 2.2. Mantenibilidad
@@ -28,7 +28,7 @@ Este plan aplica a la base actual en `main` (Spring Boot `3.3.4`, Java `21`, Spr
 
 ### 2.3. Seguridad básica
 - No almacenar credenciales, tokens ni secretos en el repositorio (`SONAR_TOKEN` y credenciales gestionados únicamente por variables de entorno locales).
-- Validar entradas y roles autorizados en capa de servicio y endpoints (`TENANT`/`LANDLORD` en registro; `LANDLORD` en publicación de inmuebles), manteniendo protección CSRF en formularios POST.
+- Validar entradas y roles autorizados en capa de servicio y endpoints (`TENANT`/`LANDLORD` en registro; `LANDLORD` en publicación de inmuebles; autenticación obligatoria en `/pagos/**` y `/profile`), manteniendo protección CSRF en formularios POST.
 
 ### 2.4. Usabilidad y reproducibilidad
 - Asegurar que el proyecto compila y verifica de forma reproducible con `.\mvnw.cmd clean verify` sin depender del IDE.
@@ -43,22 +43,24 @@ Este plan aplica a la base actual en `main` (Spring Boot `3.3.4`, Java `21`, Spr
 - **#45 (PR #49):** Eliminada auto-invocación `@Transactional` en `BookingService` (`java:S6809`) y configuradas relaciones `@ManyToOne` de `Booking` con `FetchType.LAZY` y `@EntityGraph`.
 - **#46 (PR #54):** Eliminado acceso directo a `PropertyRepository` y `UserRepository` desde `PropertyController` y `BookingController` (ADR-002).
 - **#47 (PR #53):** Restringidos los roles permitidos en `UserService.registerUser` (`TENANT`/`LANDLORD`) y exigido rol `LANDLORD` en `POST /inmuebles/alta`.
-- **#71 (PR #72 y rama `refactor/hito3-property-search-and-sonar`):** Extraída constante `LOGIN_URL` en `SecurityConfig` (`java:S1192`), refactorizado `PropertyService.registerProperty` (`5aacc9b`, `java:S1541`) y refactorizado `PropertyService.search` (`8ae953a`, `java:S1541`, `java:S3776`, `java:S1142`, `java:S126`) extrayendo `validateSearchFilters`, `validateDates` y `validateNumericFilters`.
+- **#71 (PR #72 y PR #74):** Extraída constante `LOGIN_URL` en `SecurityConfig` (`java:S1192`), refactorizado `PropertyService.registerProperty` (`5aacc9b`, `java:S1541`) y refactorizado `PropertyService.search` (`8ae953a`, `java:S1541`, `java:S3776`, `java:S1142`, `java:S126`) extrayendo `validateSearchFilters`, `validateDates` y `validateNumericFilters`.
+- **#69 (PR #73):** Incorporada la suite completa del módulo de Pagos (`PaymentRepositoryTest`, `PaymentServiceTest` y `PaymentControllerTest`), cubriendo `FP-06` y recuperando la cobertura global JaCoCo por encima de la línea base S8.
+- **#67 (rama `chore/67-final-sonar-and-docs`, PR #75):** Extraída la constante `MAX_RATING` en `PropertyService` (`61c61a6`, `java:S109`), parametrizados los grupos repetitivos en `UserServiceTest` y `PropertyServiceTest` (`57c9406`, `java:S5976`), delegada la resolución de usuario de `WishlistController` a `UserService` (`a2c5829`, ADR-002), movida la preparación y valores por defecto del formulario de pago de `PaymentController` a `PaymentService.preparePaymentForm` (`e86fcf5`, ADR-002) y restringido el acceso a `/pagos/**` a usuarios autenticados en `SecurityConfig` (`d67a640`), alcanzando **Quality Gate `OK`** con `0` incidencias en código nuevo y `85` code smells totales (`851 min`).
 
 ### 3.2. Deuda técnica y limitaciones vigentes
 | ID | Descripción | Impacto | Estado / Decisión |
 |---|---|---|---|
 | DT-01 | Base de datos H2 en memoria (`jdbc:h2:mem:rentaldb`) con `ddl-auto=update` | Los datos creados en ejecución no persisten tras reiniciar | Aceptada temporalmente para el entorno de laboratorio |
 | DT-02 | `GET /logout` permitido en `SecurityConfig` | Práctica no recomendada frente a `POST /logout` con CSRF | Mantenida temporalmente para compatibilidad con `SecurityConfigTest` |
-| DT-03 | Integración del módulo de Pagos (`#20`, PR #43) en `develop` pendiente de tests (`#69`) y paso a `main` | Eleva la deuda estructural y reduce temporalmente el % global de cobertura en `develop` (`70,3 %` frente a `82,8 %` en `main`) | En curso en `develop`; cobertura pendiente en `#69` |
-| DT-04 | Complejidad y bloques repetidos en métodos de reseñas, usuarios, pagos y controladores | Dificulta lectura, pruebas y evolución futura | Parcialmente mitigada en `#71` (`PropertyService`, `SecurityConfig`); pendiente en `ReviewService`, `UserService`, `HomeController` y `Payment*` |
+| DT-03 | Integración del módulo de Pagos (`#20`, PR #43) y su suite de tests (`#69`, PR #73) en `develop` pendiente de paso a `main` | Cobertura recuperada en `develop` (`89,0 %` instrucciones, `79,8 %` ramas) | Suite `#69` completada en `develop`; pendiente únicamente integración final a `main` |
+| DT-04 | Complejidad y bloques repetidos en métodos de reseñas, usuarios, pagos y controladores | Dificulta lectura, pruebas y evolución futura | Parcialmente mitigada en `#71` y `#67` (`PropertyService`, `SecurityConfig`, `PaymentController`, `WishlistController`); pendiente en `ReviewService`, `UserService`, `HomeController` y `PaymentService` |
 
 ---
 
 ## 4. Criterios de revisión y Definition of Done (DoD)
 
-- Compilación y verificación limpia en green: `.\mvnw.cmd clean verify` (`262/262` pruebas Surefire pasando en `17` clases, `0` fallos, `0` errores en `develop`; línea base S8 en `main`: `138/138`).
-- Informe de cobertura JaCoCo (`0.8.14`) generado en `target/site/jacoco/jacoco.xml` y revisable en `target/site/jacoco/index.html` (`70,3 %` instrucciones, `57,4 %` ramas, `69,8 %` líneas sobre `34` clases en `develop`; `2662` instrucciones cubiertas frente a `2427` en S8).
+- Compilación y verificación limpia en green: `.\mvnw.cmd clean verify` (`342/342` pruebas Surefire pasando en `20` clases, `0` fallos, `0` errores; línea base S8 en `main`: `138/138`).
+- Informe de cobertura JaCoCo (`0.8.14`) generado en `target/site/jacoco/jacoco.xml` y revisable en `target/site/jacoco/index.html` (`89,0 %` instrucciones `3406/3825`, `79,8 %` ramas `344/431`, `88,5 %` líneas `792/895`, `85,1 %` métodos `217/255` sobre `35/35` clases ejercitadas).
 - Todo cambio entra mediante rama específica, commits atómicos y Pull Request revisada por pares, sin secretos ni credenciales en el historial.
 
 ---
@@ -106,15 +108,15 @@ Este plan aplica a la base actual en `main` (Spring Boot `3.3.4`, Java `21`, Spr
 | `java:S1541`, `java:S3776`, `java:S1142` | CRITICAL / MAJOR | `service/PropertyService.java:97` (`search`) | Complejidad ciclomática `20` (>10), cognitiva `21` (>15) y `8` `return` (>3) al validar fechas, huéspedes, precio, valoración y reseñas en un único método | Dificultaba mantener y ampliar filtros de búsqueda sin riesgo de regresión | **Resuelta en S9 (`8ae953a`, `#71`)**: extraídos `validateSearchFilters`, `validateDates` y `validateNumericFilters`; `0` incidencias de complejidad restantes |
 | `java:S1541`, `java:S3776` | CRITICAL | `service/ReviewService.java:31` (`addReview`) | Complejidad ciclomática `16` y cognitiva `16` por validaciones y cálculo de media acoplados | Aumenta coste de cambios en reglas de valoración | Pendiente para próxima iteración |
 | `java:S1541` | CRITICAL | `web/HomeController.java:40`, `service/UserService.java:30`, `service/PropertyService.java:25` | Complejidad ciclomática `13`–`15` por múltiples comprobaciones en un solo método | Mantenibilidad media | **`PropertyService.registerProperty` resuelta (`5aacc9b`, PR `#72`)**; pendientes `HomeController.search` (`CC=15`) y `UserService.registerUser` (`CC=14`) |
-| `java:S1541`, `java:S3776` | CRITICAL | `web/PaymentController.java:40`, `service/PaymentService.java:37, 109` | Complejidad ciclomática `13`–`19` y cognitiva `18`–`27` en módulo de Pagos (`#20`, solo en `develop`) | Dificulta mantenimiento y pruebas del módulo de pagos | Pendiente (junto con `#69`) |
+| `java:S1541`, `java:S3776` | CRITICAL | `web/PaymentController.java:40`, `service/PaymentService.java:37, 109` | Complejidad ciclomática `13`–`19` y cognitiva `18`–`27` en módulo de Pagos (`#20`) | Dificulta mantenimiento del módulo de pagos | **`#69` completado (PR `#73`)** y **`PaymentController.showPaymentForm` refactorizado (`e86fcf5`, `#67`)** delegando a `PaymentService.preparePaymentForm`; pendiente reducir complejidad en `PaymentService` |
 | `java:S1166` | MAJOR (`9` en S8) | `BookingController`, `PropertyController`, `WishlistController`, `AuthController` | Captura de excepciones para flash attributes sin registro en log | Oculta trazas en servidor ante fallos inesperados | Regla desactivada en el perfil del servidor (`2026-12-22`); deuda funcional sigue siendo recomendable corregir con SLF4J |
 
 ### 6.2. Prioridad media (deuda acotada de diseño o limpieza)
 | Regla | Sev. | Ubicación | Problema / Causa | Impacto real | Decisión |
 |---|---|---|---|---|---|
 | `java:S1192` | CRITICAL (`5` en S8 / `5` en S9) | `BookingController` (`62, 67`), `PropertyController` (`38`), `WishlistController` (`48`), `PaymentController` (`83`), `SecurityConfig` (`22`) | Literales repetidos (`"redirect:/login"`, `"loggedUser"`, `"error"`, `"holderName"`, `"/login"`) | Riesgo menor de erratas al renombrar rutas o atributos de sesión | **`SecurityConfig` resuelta (`865b921`, PR `#72`)**; `PaymentController` (`"holderName"`) entra desde `develop`; pendientes en controladores |
-| `java:S109` | MAJOR (`26` en S9) | `PropertyService.java:181` (`5.0`), `ReviewService.java` y otros | Números mágicos sin constante nombrada | Menor expresividad; en `PropertyService.java:181` dispara `new_violations` en el Quality Gate tras mover `5.0` al helper | Extraer constantes de dominio en próxima limpieza |
-| `java:S5976` | MAJOR (`4` en S9) | `UserServiceTest.java:330, 476`, `PropertyServiceTest.java:268` (+1) | Grupos de tests muy similares susceptibles de parametrización (`3` de ellos en código nuevo) | Causa principal del estado `ERROR` en `new_violations` del Quality Gate | Evaluar uso de `@ParameterizedTest` en revisión de pruebas |
+| `java:S109` | MAJOR (`25` en S9 final) | `ReviewService.java` y otros | Números mágicos sin constante nombrada | Menor expresividad | **`PropertyService.java:181` (`5.0`) resuelta en `61c61a6` (`MAX_RATING`)**; restantes pospuestas para próxima limpieza |
+| `java:S5976` | MAJOR (`1` en S9 final) | Restante fuera de código nuevo | Grupos de tests muy similares susceptibles de parametrización | Causó `new_violations` en la primera pasada de S9 | **Resueltas las 3 incidencias de código nuevo en `57c9406`** (`UserServiceTest` y `PropertyServiceTest` con `@ParameterizedTest`) |
 | `java:S4144`, `java:S1448`, `java:S2047` | MAJOR | `domain/Property.java` (`12, 210, 218, 222`) | Getters booleanos duplicados (`getAvailable`/`isAvailable`, `getDirectBooking`/`isDirectBooking`) y `37` métodos en la entidad | Duplicación menor heredada por compatibilidad entre vistas y servicios | Revisar tras unificar uso en plantillas Thymeleaf |
 | `java:S2208` | CRITICAL (`3`) | `Booking.java:4`, `User.java:3`, `BookingController.java:18` | Imports con comodín (`*`) | Legibilidad / riesgo menor de colisión de nombres | Sustituir por imports explícitos |
 | `java:S107` | MAJOR (`7` en S8 / `9` en S9) | `Property.java`, `PropertyRepository.java`, `PropertyService.java` (`93, 106, 191`) | Más de 7 parámetros en búsqueda y constructores | Dificulta llamadas posicionales | Aceptada temporalmente; encapsular en DTO/criterio de búsqueda en futura evolución |
@@ -138,28 +140,28 @@ Este plan aplica a la base actual en `main` (Spring Boot `3.3.4`, Java `21`, Spr
 
 ## 8. Comparación antes/después (S8 → S9) y revisión
 
-> **Nota metodológica sobre comparabilidad:** entre S8 (`main` `b02dee1`, `2026-12-17`) y S9 (`develop` `dd45b4e` + `8ae953a`, `2026-12-22`) existen dos cambios de contexto externos al refactor de `#71`:
-> 1. La base analizada en S9 es `develop`, que incluye el módulo de Pagos (`#20`, sin suite de tests `#69` todavía) y ampliaciones de pruebas (`#59`, `#60`, `#61`, `#62`, `#63`).
+> **Nota metodológica sobre comparabilidad:** entre S8 (`main` `b02dee1`, `2026-12-17`) y S9 (`develop` + `#71`, PR `#73` de `#69` y cierre `#67`, `2026-12-22`) existen dos cambios de contexto externos al refactor inicial de `#71`:
+> 1. La base analizada en S9 es `develop`, que incorpora el módulo de Pagos (`#20`) y las ampliaciones de pruebas (`#59`–`#63`); en la pasada intermedia S9 (`8ae953a`) aún faltaba la suite de Pagos (`#69`), ya integrada mediante **PR `#73`** antes del cierre final S9 (`d67a640`).
 > 2. El servidor SonarQube actualizó el Quality Profile `Software&Solutions` el `2026-12-22T09:32:43+0000` (`639` → `604` reglas activas), retirando reglas de estilo (`S1106`, `S1120`, `S2698`, `S3578`, `S1451`) y otras como `S1166`, `S1142` y `S126`.
 
-- **Analysis ID / Task ID S9:** `5866c8fe-215e-4e91-850e-44416939277b` / `9b0dee3d-d2fe-46e5-a87c-a749dd627911` (`status: SUCCESS`, `0` warnings, `2026-12-22T11:58:21+0000`).
+- **Analysis ID / Task ID S9 (intermedia tras `#71`):** `5866c8fe-215e-4e91-850e-44416939277b` / `9b0dee3d-d2fe-46e5-a87c-a749dd627911` (`status: SUCCESS`, `0` warnings, `2026-12-22T11:58:21+0000`).
+- **Analysis ID / Task ID S9 final (tras PR `#73`, `#67` y correcciones ADR-002/seguridad en `d67a640`):** `c7007f3f-45db-4e40-a6fe-8aaf9ab02bce` / `c5654462-882f-416d-aece-701c25b3c6e2` (`status: SUCCESS`, `2026-12-22T12:49:04+0000`, `PREVIOUS_VERSION` desde `2026-12-17T16:51:34+0000`; ejecutado con `-Dsonar.scm.disabled=true` por limitación de JGit en git worktrees).
 
-| Dimensión | Línea base S8 (`2026-12-17`, `main`) | Estado tras S9 (`2026-12-22`, `develop` + `8ae953a`) | Variación / Interpretación |
-|---|---|---|---|
-| Quality Profile (Java) | `Software&Solutions` (`639` reglas) | `Software&Solutions` (`604` reglas) | `-35` reglas en servidor (explica la mayor parte de la caída de smells) |
-| Quality Gate | `OK` (`PASS`) | `ERROR` (`new_violations: 4 > 0`) | Pasan 5/6 condiciones (`new_coverage: 94,7 %`, `new_duplicated_lines_density: 0,0 %`, `new_blocker/critical: 0`, `new_maintainability_rating: A`); fallan 4 `MAJOR` en código nuevo (`1× java:S109` en `PropertyService.java:181` y `3× java:S5976` en `UserServiceTest`/`PropertyServiceTest`) |
-| Bugs / Vulnerabilidades | `0 / 0` | `0 / 0` | Sin regresiones (`0 / 0`) |
-| Code Smells (totales) | `1152` (`3572 min` / `59 h 32 min`) | `95` (`945 min` / `15 h 45 min`) | `-1057` (`-2627 min`), principalmente por el cambio de perfil en servidor |
-| Severidades clásicas (`BLOCKER / CRITICAL / MAJOR / MINOR / INFO`) | `33 / 15 / 105 / 967 / 32` | `1 / 17 / 55 / 22 / 0` | `BLOCKER` baja por retirada de `S1451` (cabeceras); `CRITICAL` sube de `15` a `17` por la entrada de `PaymentController`/`PaymentService` (`#20`) pese a resolverse `#71` |
-| Severidades CCT (`HIGH / MEDIUM / LOW`) | `49 / 104 / 999` | `18 / 55 / 22` | Coherente con retirada de ruido de estilo |
-| `PropertyService.search` (`#71`) | `CC=20`, `CogC=21`, `8` returns (`S1541`, `S3776`, `S1142`, `S126`) | **0 incidencias de complejidad** (`1× java:S109` en línea `181`) | **Mejora directa del refactor `8ae953a`** |
-| `PropertyService.registerProperty` (`#71`) | `CC=13` (`java:S1541`) | **0 incidencias** | **Mejora directa de `5aacc9b` (PR `#72`)** |
-| `SecurityConfig` (`#71`) | `java:S1192` (`"/login"`) | **0 incidencias** | **Mejora directa de `865b921` (PR `#72`)** |
-| Pruebas automatizadas (Surefire) | `138/138` (`17` clases) | `262/262` (`17` clases) | `+124` tests (`0` fallos, `0` errores, `0` omitidos) |
-| Cobertura JaCoCo (instr. / ramas / líneas) | `82,8 %` (`2427/2931`) / `63,6 %` (`215/338`) / `83,3 %` (`573/688`) (`27` clases) | `70,3 %` (`2662/3785`) / `57,4 %` (`252/439`) / `69,8 %` (`625/895`) (`34` clases) | `+235` instrucciones y `+37` ramas cubiertas; baja el % global por las `7` clases nuevas de Pagos (`#20`) sin tests aún (`#69`) |
-| `PropertyService` (JaCoCo) | — | `83,1 %` instr. (`285/343`), `93,2 %` ramas (`69/74`), `87,3 %` líneas (`62/71`) | Validaciones extraídas ampliamente cubiertas |
+| Dimensión | Línea base S8 (`2026-12-17`, `main`) | S9 intermedia (`develop` + `8ae953a`) | S9 final (`2026-12-22`, PR `#73` + `#67` `d67a640`) | Variación / Interpretación |
+|---|---|---|---|---|
+| Quality Profile (Java) | `Software&Solutions` (`639` reglas) | `Software&Solutions` (`604` reglas) | `Software&Solutions` (`604` reglas) | `-35` reglas en servidor respecto a S8 |
+| Quality Gate | `OK` (`PASS`) | `ERROR` (`new_violations: 4 > 0`) | **`OK` (`over-compliant`)** | **6/6 condiciones OK**: `new_maintainability_rating: A`, `new_coverage: 96,6 %` (`>= 75 %`), `new_duplicated_lines_density: 0,0 %` (`<= 3 %`), `new_blocker/critical/violations: 0` |
+| Incidencias en código nuevo | — | `4` (`1× S109`, `3× S5976`) | **`0`** | Resueltas en `61c61a6` y `57c9406`; mantenidas en `0` tras `a2c5829`, `e86fcf5` y `d67a640` |
+| Bugs / Vulnerabilidades | `0 / 0` | `0 / 0` | **`0 / 0`** | Sin regresiones (`0 / 0`) |
+| Code Smells (totales) | `1152` (`3572 min` / `59 h 32 min`) | `95` (`945 min` / `15 h 45 min`) | **`85` (`851 min` / `14 h 11 min`)** | `-10` smells y `-94 min` respecto a S9 intermedia (`-1067` respecto a S8, mayoritariamente por cambio de perfil) |
+| Severidades clásicas (`BLOCKER / CRITICAL / MAJOR / MINOR / INFO`) | `33 / 15 / 105 / 967 / 32` | `1 / 17 / 55 / 22 / 0` | **`1 / 14 / 48 / 22 / 0`** | `-3 CRITICAL` y `-7 MAJOR` frente a S9 intermedia tras `#67` y ADR-002 |
+| `PropertyService.search` (`#71`) | `CC=20`, `CogC=21`, `8` returns (`S1541`, `S3776`, `S1142`, `S126`) | `0` complejidad (`1× java:S109` en línea `181`) | **`0` incidencias** | Complejidad resuelta en `8ae953a` y `MAX_RATING` extraída en `61c61a6` |
+| `PropertyService.registerProperty` (`#71`) | `CC=13` (`java:S1541`) | `0` incidencias | **`0` incidencias** | Mejora directa de `5aacc9b` (PR `#72`) |
+| `SecurityConfig` (`#71`, `#67`) | `java:S1192` (`"/login"`) | `0` incidencias | **`0` incidencias** | `865b921` (PR `#72`) + autenticación exigida en `/pagos/**` (`d67a640`) |
+| Pruebas automatizadas (Surefire) | `138/138` (`17` clases) | `262/262` (`17` clases) | **`342/342` (`20` clases)** | `+80` tests frente a S9 intermedia (`+204` frente a S8; `0` fallos, `0` errores, `0` omitidos) |
+| Cobertura JaCoCo (instr. / ramas / líneas) | `82,8 %` (`2427/2931`) / `63,6 %` (`215/338`) / `83,3 %` (`573/688`) (`27` clases) | `70,3 %` (`2662/3785`) / `57,4 %` (`252/439`) / `69,8 %` (`625/895`) (`34` clases) | **`89,0 %` (`3406/3825`) / `79,8 %` (`344/431`) / `88,5 %` (`792/895`) (`35/35` clases)** | `+18,7 pp` en instrucciones y `+22,4 pp` en ramas tras `#69` y `#67`; supera ampliamente la línea base S8 |
 
 ### Próxima revisión
-- Resolver `#69` (tests de Pagos) para recuperar cobertura global en `develop`, extraer constante para `5.0` en `PropertyService.java:181` (`java:S109`), evaluar parametrización de tests (`java:S5976` en `UserServiceTest` y `PropertyServiceTest`) y abordar `ReviewService.addReview`, `UserService.registerUser`, `HomeController.search` y `PaymentController`/`PaymentService`.
+- Integrar `develop` en `main` tras aprobar la PR de cierre `#75` (`#67`) y abordar en futuras iteraciones la deuda estructural pendiente en `ReviewService.addReview`, `UserService.registerUser`, `HomeController.search` y `PaymentService`.
 
 

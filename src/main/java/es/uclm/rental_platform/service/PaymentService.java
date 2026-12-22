@@ -21,6 +21,19 @@ import java.util.List;
 @Service
 public class PaymentService {
 
+    private static final BigDecimal DEFAULT_PAYMENT_AMOUNT = new BigDecimal("180.00");
+    private static final int AMOUNT_SCALE = 2;
+
+    public record PaymentFormData(
+            Booking booking,
+            Property property,
+            Long bookingId,
+            Long propertyId,
+            BigDecimal amount,
+            String concept,
+            List<Property> properties
+    ) {}
+
     private final PaymentRepository paymentRepository;
     private final BookingRepository bookingRepository;
     private final PropertyRepository propertyRepository;
@@ -85,7 +98,7 @@ public class PaymentService {
                 ? concept.trim()
                 : buildDefaultConcept(booking, property);
 
-        BigDecimal normalizedAmount = amount.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal normalizedAmount = amount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
 
         Payment payment = new Payment(
                 normalizedAmount,
@@ -156,6 +169,60 @@ public class PaymentService {
             return "Estancia en " + property.getTitle();
         }
         return "Reserva de alojamiento en AlohaRent";
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentFormData preparePaymentForm(Long bookingId,
+                                              Long propertyId,
+                                              BigDecimal amount,
+                                              String concept) {
+        Booking booking = bookingId != null ? bookingRepository.findById(bookingId).orElse(null) : null;
+        Property property = resolveFormProperty(booking, bookingId, propertyId);
+        BigDecimal effectiveAmount = resolveFormAmount(amount, booking, property);
+        String effectiveConcept = resolveFormConcept(concept, booking, property);
+        Long resolvedBookingId = booking != null ? booking.getId() : bookingId;
+        Long resolvedPropertyId = property != null ? property.getId() : propertyId;
+        List<Property> properties = propertyRepository.findAll();
+
+        return new PaymentFormData(
+                booking,
+                property,
+                resolvedBookingId,
+                resolvedPropertyId,
+                effectiveAmount,
+                effectiveConcept,
+                properties
+        );
+    }
+
+    private Property resolveFormProperty(Booking booking, Long bookingId, Long propertyId) {
+        if (booking != null) {
+            return booking.getProperty();
+        }
+        if (bookingId == null && propertyId != null) {
+            return propertyRepository.findById(propertyId).orElse(null);
+        }
+        return null;
+    }
+
+    private BigDecimal resolveFormAmount(BigDecimal amount, Booking booking, Property property) {
+        if (amount != null) {
+            return amount;
+        }
+        if (booking != null) {
+            return BigDecimal.valueOf(booking.getTotalPrice()).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        }
+        if (property != null) {
+            return BigDecimal.valueOf(property.getPricePerNight()).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        }
+        return DEFAULT_PAYMENT_AMOUNT;
+    }
+
+    private String resolveFormConcept(String concept, Booking booking, Property property) {
+        if (concept != null && !concept.isBlank()) {
+            return concept;
+        }
+        return buildDefaultConcept(booking, property);
     }
 
     @Transactional(readOnly = true)
